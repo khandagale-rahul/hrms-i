@@ -14,6 +14,9 @@ Rails.application.routes.draw do
         resource :leaving, only: :create
       end
       resource :reference_data, only: :show
+      namespace :insights do
+        resource :pay_distribution, only: :show
+      end
     end
   end
 
