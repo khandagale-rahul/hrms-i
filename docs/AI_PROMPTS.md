@@ -235,3 +235,43 @@ How AI tools were used to build this app. Each entry records the prompt, what ca
 **My decision:** Mantine now, with the login page and header restyled so the app is consistent.
 
 **Lesson:** When the plan and the code disagree, the AI should surface it as a decision. Making it early was cheaper than mixing two styles across milestones.
+
+### M4 – Salary sort in which currency?
+
+**Prompt:** "Start M4 from plan."
+
+**AI output:** Before writing code, the plan flagged a product problem: sorting `current_salary` as stored compares yen with pounds (¥10,580,000 above £54,000). It proposed sorting by the USD value (salary × the currency's rate, a join in SQL) and asked me to approve it, along with a new reference data endpoint for the dropdowns that the plan had missed.
+
+**My decision:** Approved both. I asked whether the USD sort would be a virtual table or Ruby sorting: neither, it's an `ORDER BY` in Postgres before `LIMIT`, so only 25 rows are loaded. Added a line on the page saying salaries sort by USD, after a review pointed out the column shows local amounts.
+
+**Lesson:** "Sort by salary" in the requirements hid a currency question. Asking for a plan before code surfaced it while it was one line to change.
+
+### M4 – Readable queries over clever ones
+
+**Prompt:** "Can we make the sorted method simple, it's complex to read." Then: "`Employee.arel_table[:current_salary] * Currency.arel_table[:usd_rate]` is bugging me." Then: "Remove use of arel_table." And: "Why use Arel.sql?"
+
+**AI output:** Split the sort into small methods, then replaced the Arel expressions with the SQL they generate: `where("full_name ILIKE :pattern OR employee_code ILIKE :pattern", pattern:)` and one fixed `ORDER BY` string per direction. Interpolating the direction into the string made Brakeman fail, so the two strings are written out. Explained that Rails rejects raw SQL in `order` unless it's wrapped in `Arel.sql`, which is safe here because the strings are constants.
+
+**My decision:** Kept plain Rails and plain SQL as a project rule (now in `CLAUDE.md`): every query should be something I can read out and explain in a review.
+
+**Lesson:** The AI's first version was correct but optimised for generality. Saying what "simple" means for me (plain SQL, no Arel) produced code I can defend line by line, and the security scanner kept the shortcut honest.
+
+### M4 – Why convert ECB rates through the euro?
+
+**Prompt:** "Why is the numerator 1.0907 instead of 1 USD?" and "We use USD rates, not EUR, so why calculate against EUR?"
+
+**AI output:** The ECB publishes every rate against the euro, so the seed converts once: USD per GBP = (USD per EUR) / (GBP per EUR) = 1.0907 / 0.83543. The stored values are plain USD rates; the euro only appears when the seed was written. A USD-based source (the Fed's H.10) would give almost the same numbers but would change the documented source.
+
+**My decision:** Kept the ECB as the single documented source.
+
+**Lesson:** Questioning a number I didn't understand was worth it: the answer is now something I can explain when asked about exchange-rate assumptions.
+
+### M4 – Reviews caught browser edge cases
+
+**Prompt:** The usual loop: failing tests first, then code, then two review rounds per step.
+
+**AI output:** Reviews found that the search box kept stale text after the browser's Back button, that a search still being typed could undo a Back press, that a trailing space jumped back to page 1, and that an empty result could show the wrong message while new results loaded. Mantine's dropdowns needed `env="test"` before tests could click their options.
+
+**My decision:** Fixed each with a test. Left the job title list unfiltered by department, as the data model has no such link, and recorded it as future work.
+
+**Lesson:** Keeping list state in the URL is simple until history navigation and debouncing meet. Tests that press "Back" belong in the first version of the page.

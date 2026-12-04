@@ -23,7 +23,7 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
   - Reference tables, seeded: `currencies` (`code`, `usd_rate` decimal(20,10), `rate_date`), `countries` (`code`, `name`, → currency), `departments`, `job_titles`
   - `employees`: `employee_code` (unique, `EMP-00001`), `full_name`, `email` (unique), → country, → department, → job title, `hire_date`, `status` (active/left), `left_on`, `current_salary` (decimal 12,2)
   - `salary_changes`: `employee_id`, `amount` (decimal 12,2), `effective_on` (unique per employee)
-  - `current_salary` is a denormalised copy of the latest salary change, kept in step inside one transaction, so the list can filter and sort without a join.
+  - `current_salary` is a denormalised copy of the latest salary change, kept in step inside one transaction, so the list can filter and sort without joining `salary_changes` (the salary sort joins the small currency table to compare in USD, see M4).
   - The rate belongs to the currency; USD figures are `amount * usd_rate`, computed when read.
 - **Logic lives in POROs:** `Insights::*` query objects (SQL aggregation, `percentile_cont`), `SalaryChanges::Record`, `Employees::MarkAsLeft`, `EmployeeCsv`. Controllers stay thin.
 - **Frontend:** React + TypeScript + Vite, TanStack Query, React Router, Mantine. Four screens: login, employee list, employee detail/edit, insights.
@@ -151,13 +151,27 @@ Commits: `feat: currency, country, department and job title reference data` · `
 - **Deferred to the milestones that own them:** salary change dates between the hire date and today (M6), leaving dates not in the future (M7), and keeping `current_salary` in step with the latest salary change through services (M5, M6; the seed already does). "Today" is the server's UTC date, so a same-day hire entered early in the morning east of UTC can be rejected as "in the future"; noted for M11.
 - **Extra commit:** `docs: data model and architecture diagram` (`ARCHITECTURE.md`), before the M3 code.
 
-### M4 – Search, filter, sort
+### M4 – Search, filter, sort ✅
 
 - `Employees::Search` query object: name or code search (`ILIKE`), filters for country, department, job title and status, sort by name or salary (whitelisted)
 - Specs per filter and combination; an unknown sort falls back to the default
 - React: search box (debounced), filter selects, sortable columns, filter state kept in the URL
 
 Commits: `feat: employee search query object` · `feat(api): list filters and sort` · `feat(ui): search, filters and sort`
+
+**Result:** HR searches by name or code, filters by country, department, job title and status, and sorts by name or salary. Everything is in the URL, so links, refresh and Back work. Every list request answers in under 20 ms locally on the 10,000 seeded employees (README has the timings).
+
+**Deviations:**
+
+- **Salary sorts by its USD value**, not the stored local amount: sorting the raw column would put ¥10,580,000 above £54,000. The query joins `countries` and `currencies` and orders by `current_salary * usd_rate`; filtered to one country, the order is the same as sorting by the local amount. The list shows "Salaries are sorted by their value in USD" while this sort is on. This is the one list query with a join (the plan said the list "sorts without a join"; it still never joins `salary_changes`); it takes about 20 ms on 10,000 rows.
+- **New endpoint `GET /api/v1/reference_data`** (countries with currency, departments, job titles, each by name) for the filter dropdowns. Not in the plan, but the dropdowns need it, and the M5 employee form reuses it.
+- **Queries are plain Rails or plain SQL**, not Arel node building: `where(country_id: …)`, `where("full_name ILIKE :pattern OR …", pattern:)`, and `Arel.sql` only for the fixed salary order strings (Rails requires it for raw SQL in `order`). One fixed string per direction, so nothing is interpolated into SQL and Brakeman stays clean.
+- **Lenient params:** blank filters, an unknown status, sort or direction are ignored; the controller's `params.permit` drops lists and objects (`?country_id[x]=1`). The default order is employee code, and every sort ends with the id so pages are stable.
+- **No new indexes.** `ILIKE '%…%'` can't use a b-tree index, but scanning 10,000 rows takes milliseconds. A `pg_trgm` index is the step for a much larger table.
+- **"Clear filters" clears the search and filters but keeps the sort.**
+- **Mantine runs with `env="test"` in component tests** (`renderWithProviders`), which turns off transitions and portals so dropdown options can be clicked.
+- **Code review fixes:** the search box follows Back and Forward, and a search still being typed can't undo a Back; a trailing space doesn't jump to page 1; a loading sign (not a wrong "no results" message) shows while new results load; an error shows if the filter options fail to load.
+- **Not done (future work):** the job title dropdown lists every title whatever department is chosen. Titles have no department in the database (only the seed pairs them), so some combinations always return nothing. Linking titles to departments is a data model change for later.
 
 ### M5 – Create and edit employee
 

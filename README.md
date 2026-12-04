@@ -6,12 +6,13 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 
 **Live:** https://hrms.accruett.com
 
-> **Status:** M3 done: HR logs in and sees all 10,000 employees, a page at a time. Search and filters arrive in M4. See [progress](#progress).
+> **Status:** M4 done: HR searches, filters and sorts the 10,000 employees. Creating and editing employees arrives in M5. See [progress](#progress).
 
 ## Features
 
 - **Login:** the HR Manager logs in with email and password. Every API endpoint except the health check and login itself requires a session; the React app sends logged-out users to the login page. If the session ends while the app is open, the next API call sends HR to login and back to the same page afterwards. One seeded account, no sign-up or password reset (see [what's left out](docs/REQUIREMENTS.md#5-deliberately-left-out-and-why)).
 - **Employee list:** all employees, 25 to a page, with code, name, job title, department, country, salary in the employee's local currency (e.g. £54,000.00, ¥10,580,000) and status (active or left). The page number is in the URL, so links, refresh and Back work.
+- **Search, filter and sort:** search by name or employee code (as you type), filter by country, department, job title and status, and sort by name or salary. Salary sorts by its value in USD, so ¥10,580,000 and £54,000 compare fairly; the page says so when that sort is on. Search, filters, sort and page all live in the URL, so a link or a refresh shows the same list, and Back undoes a change. Any change starts again from page 1.
 - **Demo data:** 10,000 realistic employees across 10 countries, 8 departments and 15 job titles, each with 1–3 salary changes. The seed is deterministic: the same data every time.
 - **Reference data:** countries, their currencies and fixed USD rates (ECB reference rates of 1 December 2026), departments and job titles live in database tables, so every employee points to a valid entry. See the [data model](docs/ARCHITECTURE.md).
 
@@ -147,10 +148,15 @@ Goal: list and insight requests under ~300 ms with 10,000 employees. Measured on
 | What                                            | Time                                      |
 | ----------------------------------------------- | ----------------------------------------- |
 | Seed 10,000 employees and 20,023 salary changes | ~1.2 s (bulk inserts in batches of 1,000) |
-| `GET /api/v1/employees` (25 rows)               | ~8 ms (first, middle and last page)       |
+| `GET /api/v1/employees` (25 rows)               | ~8–10 ms (first, middle and last page)    |
+| Search by name or code (`q=an`)                 | ~15 ms                                    |
+| Filter by country and status                    | ~10 ms                                    |
+| Sort by name / by salary in USD                 | ~10 ms / ~20 ms                           |
+| Search + filters + salary sort together         | ~16 ms                                    |
+| `GET /api/v1/reference_data`                    | ~7 ms                                     |
 | Next page in the browser                        | ~110 ms, including rendering              |
 
-The list runs a fixed number of SQL queries per page (a spec checks this). Status, salary, country, department and job title are indexed for M4's filters and sorting.
+The list runs a fixed number of SQL queries per page, for every sort (specs check this). Status, salary, country, department and job title are indexed. The name/code search (`ILIKE '%…%'`) and the USD salary sort scan the 10,000 rows, which takes milliseconds; a trigram index is the next step if the table grows by orders of magnitude.
 
 ## Progress
 
@@ -158,7 +164,7 @@ The list runs a fixed number of SQL queries per page (a spec checks this). Statu
 - [x] M1 – Walking skeleton (CI + deploy)
 - [x] M2 – Authentication
 - [x] M3 – Employee list and seed
-- [ ] M4 – Search, filter, sort
+- [x] M4 – Search, filter, sort
 - [ ] M5 – Create and edit employee
 - [ ] M6 – Salary changes and history
 - [ ] M7 – Mark as leaver
