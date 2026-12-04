@@ -145,3 +145,43 @@ How AI tools were used to build this app. Each entry records the prompt, what ca
 **My decision:** Accepted; updated the rule in `CLAUDE.md`.
 
 **Lesson:** Commit messages are for the reader of the history. What changed matters more than a list of files, which the diff already shows.
+
+### M2 – Adapting the authentication generator to an API
+
+**Prompt:** "Let's start M2 – Authentication." After I ran `bin/rails generate authentication`, the AI reviewed what the generator produced before writing any spec.
+
+**AI output:** It noticed the generator targets HTML apps: redirects, `helper_method`, `session[:return_to]`, password reset with a mailer, and an Action Cable connection. None of these work in, or fit, an API-only app. It wrote failing request specs for a JSON session API first, then reshaped the generated code. It also flagged that my local `database.yml` change was not part of the step and should not be staged, and that RSpec had run on the wrong Ruby (4.0.1) because the shell wasn't switched.
+
+**My decision:** Accepted. Password reset was deleted rather than kept "for later", because REQUIREMENTS lists it as out of scope.
+
+**Lesson:** Generators are a starting point. Asking the AI to read the generated code against our constraints (API only, scope) before writing tests caught several mismatches up front.
+
+### M2 – Where the React fallback controller belongs
+
+**Prompt:** "I think frontend controller should not be inherited from ApplicationController, what you say?"
+
+**AI output:** It agreed and explained the trade-off. `ApplicationController` stays "API, login required" with no exceptions, so the secure default holds for every new controller. The HTML fallback no longer picks up future API behaviour (JSON errors, pagination). The cost: anything meant for every request would need adding in two places, which middleware handles better anyway. It kept `HealthController` under `ApplicationController` with an explicit opt-out, because it is a real API endpoint.
+
+**My decision:** Accepted. `FrontendController` now inherits from `ActionController::API`.
+
+**Lesson:** Questioning the AI's default structure produced a cleaner boundary. Asking "what do you say?" got a trade-off, not just agreement.
+
+### M2 – Code review after every change
+
+**Prompt:** "From now on, after each change perform code-review."
+
+**AI output:** It ran the `code-review` skill on the login UI before I committed. The first round found real bugs: logout got stuck when the server session had already ended, any session-check failure (even a 500) was treated as "logged out", and the page to return to after login lost its query string. It sorted each finding as fix, defer (to M3, with the reason) or leave, wrote a failing test for each fix, and ran the review again. Round 2 found a bug introduced by round 1's fix (logging in after a failed check still showed the error). Round 3 found that one of its own earlier fixes was too broad (an empty success body silently counted as success). Round 4 found only nits, so the loop stopped there.
+
+**My decision:** Accepted the fixes as their own `fix(ui)` commit. Added the rule to `CLAUDE.md`, with a stopping point (a round with only nits).
+
+**Lesson:** Automated review is most useful when each round's findings are sorted rather than all applied, and when the fixes are reviewed again: two of the later findings were caused by earlier fixes. A review rule needs a stopping condition, or it keeps producing nits.
+
+### M2 – CI failure from the seed, and CSRF
+
+**Prompt:** Pasted the failing CI log ("Set HR_MANAGER_EMAIL" during `bin/rails db:prepare`).
+
+**AI output:** It traced the failure to `db:prepare` running `db/seeds.rb` when it creates a new database, which the docs review had flagged minutes earlier. It also pointed out that making the seed work in test would cause a second failure: a seeded `hr@example.com` would conflict with the specs' own user. So CI now builds the test database with `db:create db:schema:load`. The same review had flagged that `SameSite=Lax` is per site, not per origin, and that login is open to CSRF. It offered two options: require JSON on state-changing requests (a small code change) or document the limitation.
+
+**My decision:** Fixed CI as proposed. Chose the JSON-only rule: Rails returns 415 for non-JSON POST/PUT/PATCH/DELETE, and the React client always sends the header.
+
+**Lesson:** Reviewing docs against the code found real bugs, not only wording. An AI-suggested fix ("give the seed test defaults") can hide a second failure; ask what else the change touches.

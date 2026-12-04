@@ -57,7 +57,7 @@ jobs:
         run: bin/bundler-audit
 
       - name: Prepare database
-        run: bin/rails db:prepare
+        run: bin/rails db:create db:schema:load
 
       - name: Specs
         run: bundle exec rspec

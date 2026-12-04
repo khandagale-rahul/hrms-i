@@ -12,8 +12,8 @@ Read before starting work:
 
 ## Current status
 
-- **M1 (walking skeleton) is done.** Live at https://hrms.accruett.com; CI is green.
-- **Next: M2 – Authentication** (see `docs/plan.md`). Each milestone runs in a new session.
+- **M1 (walking skeleton) and M2 (authentication) are done.** Live at https://hrms.accruett.com; CI is green.
+- **Next: M3 – Employee list and seed** (see `docs/plan.md`, including the 401 handling carried over from M2). Each milestone runs in a new session.
 
 ## Layout
 
@@ -29,6 +29,7 @@ Read before starting work:
 - **Vertical slices.** Each milestone delivers one feature end to end (DB → API → UI).
 - **TDD.** Write the failing spec first, then make it pass, then refactor. Backend logic goes in POROs (query objects, services); keep controllers thin. React only displays data and the errors Rails returns.
 - **The user runs generators and makes all commits.** Give the commands; don't run `rails g`, `rails new`, `npm create` or `git commit` yourself.
+- **Code review after each change.** After the checks pass, run the `code-review` skill on the diff before handing over a commit message. Fix real findings (ask first if a fix is outside the approved plan), and list the ones deliberately left with a reason. Stop when a round finds only nits.
 - **Small steps.** Stop at each commit point and hand over a commit message.
 - **Milestone end.** Update the docs below, update this file (status, conventions), and tell the user clearly that the milestone is complete.
 - **Keep instructions simple:** the plainest steps, no git history rewriting.
@@ -53,9 +54,14 @@ Read before starting work:
 - **Local database:** `config/database.yml` reads `DATABASE_HOST`, `DATABASE_USERNAME` and `DATABASE_PASSWORD` from ENV. The user's shell sets them.
 - **Ruby via rvm:** use `rvm use ruby-4.0.10` (the full name) if the shell isn't already on it.
 - **API routes:** under `namespace :api { namespace :v1 }`; controllers in `app/controllers/api/v1/`.
-- **Frontend API calls:** go through `src/api/client.ts` (`getJson`, `ApiError` with status). One small module per resource (e.g. `src/api/health.ts`). Tests stub `fetch` with `vi.spyOn(globalThis, 'fetch')`.
+- **Authentication:** API controllers inherit from `ApplicationController`, which requires login (cookie session, `Authentication` concern). Opt out only with `allow_unauthenticated_access`. A missing session gets `401 { error: "Not logged in" }`. `FrontendController` inherits from `ActionController::API` on purpose, outside the API stack. `Current.user` is the logged-in user.
+- **JSON only:** `ApplicationController` rejects POST/PUT/PATCH/DELETE without `Content-Type: application/json` (415). This is the CSRF defence, so don't loosen it. Request specs send `as: :json`; `src/api/client.ts` sets the header on every non-GET request.
+- **API errors:** Rails returns `{ error: "..." }` (or `{ errors: { field: [...] } }` for validation, from M5). React shows Rails' message as is; it writes its own text only when the network fails or the response is unusable.
+- **Frontend API calls:** go through `src/api/client.ts` (`getJson`, `postJson`, `deleteJson`; `ApiError` with status and Rails' message). One small module per resource (e.g. `src/api/session.ts`). Tests stub `fetch` with `stubApi` from `src/test/stubApi.ts` (keyed by `"METHOD /path"`).
+- **Frontend auth:** `useAuth()` (`src/auth/context.ts`) gives `user`, `login`, `logout`. New logged-in pages go as child routes under `RequireAuth` → `AppShell` in `App.tsx`.
+- **Seed:** `db/seeds.rb` is idempotent. The HR Manager comes from `HR_MANAGER_EMAIL` / `HR_MANAGER_PASSWORD` (dev default `hr@example.com` / `password`).
 - **Checks before handing over:** backend `bundle exec rspec`, `bin/rubocop`, `bin/brakeman --no-pager --exit-on-warn`; frontend `npm test`, `npm run lint`, `npm run build`.
-- **Deploy:** from `backend/`: `set -a; source .env; set +a` then `bin/kamal deploy`. The user runs deploys.
+- **Deploy:** from `backend/`: `set -a; source .env; set +a` then `bin/kamal deploy`. Boot runs `db:prepare`: migrations always, seeds only when it creates the database. For an existing database, seed with `bin/kamal app exec "bin/rails db:seed"`. The user runs deploys.
 
 ## Guardrails
 

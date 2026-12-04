@@ -10,7 +10,8 @@ export class ApiError extends Error {
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // Rails rejects state-changing requests that aren't JSON (CSRF defence).
+  if (method !== 'GET') headers['Content-Type'] = 'application/json'
 
   const response = await fetch(path, {
     method,

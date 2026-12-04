@@ -6,7 +6,11 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 
 **Live:** https://hrms.accruett.com
 
-> **Status:** M1 done: the walking skeleton is live with CI. The app shell checks the API's health; features start in M2. See [progress](#progress).
+> **Status:** M2 done: the app is behind a login. Employee data arrives in M3. See [progress](#progress).
+
+## Features
+
+- **Login:** the HR Manager logs in with email and password. Every API endpoint except the health check and login itself requires a session; the React app sends logged-out users to the login page. One seeded account, no sign-up or password reset (see [what's left out](docs/REQUIREMENTS.md#5-deliberately-left-out-and-why)).
 
 ## Docs
 
@@ -51,7 +55,7 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 # Backend: API on http://localhost:3000
 cd backend
 bundle install
-bin/rails db:prepare
+bin/rails db:prepare   # creates the database and seeds the HR Manager login
 bin/rails server
 
 # Frontend: app on http://localhost:5173 (in a second terminal)
@@ -60,7 +64,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Vite proxies `/api` to Rails, so the page shows "API: ok" while Rails is running.
+Open http://localhost:5173 and log in as **hr@example.com** / **password** (the development seed's default). If `HR_MANAGER_EMAIL` / `HR_MANAGER_PASSWORD` are set in your shell, for example after sourcing `backend/.env` to deploy, the seed uses those instead. For a database that already existed before M2, run `bin/rails db:seed` once. Vite proxies `/api` to Rails, so the home page shows "API: ok" while Rails is running.
 
 ### Tests and lint
 
@@ -106,6 +110,8 @@ cp .env.example .env
 | `KAMAL_HOST`                | EC2 static IP                                          |
 | `APP_DOMAIN`                | Domain whose A record points at the server             |
 | `BACKEND_DATABASE_PASSWORD` | Long random password, e.g. from `openssl rand -hex 32` |
+| `HR_MANAGER_EMAIL`          | The HR Manager's login email                           |
+| `HR_MANAGER_PASSWORD`       | The HR Manager's password (long and random)            |
 
 ### Deploy
 
@@ -118,7 +124,13 @@ bin/kamal setup    # first time: installs Docker, starts kamal-proxy and Postgre
 bin/kamal deploy   # every release after that
 ```
 
-Then open `https://<your-domain>`. The page should show "API: ok".
+The first boot against a new database runs the seed automatically (`db:prepare`). For a database that already exists, such as one created before M2, create the HR Manager login once (safe to run again; it won't change an existing user):
+
+```bash
+bin/kamal app exec "bin/rails db:seed"
+```
+
+Then open `https://<your-domain>`, log in with `HR_MANAGER_EMAIL` / `HR_MANAGER_PASSWORD`, and the home page should show "API: ok".
 
 Useful commands: `bin/kamal logs` (app logs), `bin/kamal console` (Rails console), `bin/kamal accessory logs db` (PostgreSQL logs).
 
@@ -126,7 +138,7 @@ Useful commands: `bin/kamal logs` (app logs), `bin/kamal console` (Rails console
 
 - [x] M0 – Requirements and plan
 - [x] M1 – Walking skeleton (CI + deploy)
-- [ ] M2 – Authentication
+- [x] M2 – Authentication
 - [ ] M3 – Employee list and seed
 - [ ] M4 – Search, filter, sort
 - [ ] M5 – Create and edit employee

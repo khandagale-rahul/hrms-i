@@ -20,10 +20,16 @@ describe('api client', () => {
     )
   })
 
-  it('handles an empty response to DELETE', async () => {
-    stubApi({ 'DELETE /api/x': () => new Response(null, { status: 204 }) })
+  it('sends DELETE as JSON and handles the empty response', async () => {
+    const fetchSpy = stubApi({ 'DELETE /api/x': () => new Response(null, { status: 204 }) })
 
     await expect(deleteJson('/api/x')).resolves.toBeUndefined()
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/x',
+      expect.objectContaining({
+        headers: expect.objectContaining({ 'Content-Type': 'application/json' }),
+      }),
+    )
   })
 
   it('raises ApiError when a success response other than 204 is empty', async () => {

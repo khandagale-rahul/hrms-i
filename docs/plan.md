@@ -34,7 +34,7 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
 | --- | ---------------------------- | ------ |
 | M0  | Requirements and plan        | done   |
 | M1  | Walking skeleton             | done   |
-| M2  | Authentication               | 0.5 h  |
+| M2  | Authentication               | done   |
 | M3  | Employee list and seed       | 1.5 h  |
 | M4  | Search, filter, sort         | 1 h    |
 | M5  | Create and edit employee     | 1 h    |
@@ -88,7 +88,7 @@ Commits: `chore(backend): rails api with rspec and rubocop` · `feat(api): healt
 - **Commit `c4e5c71`** is titled `feat(ui): app shell calls health` but contains the Ruby upgrade and the CI workflow (the planned `chore(backend): upgrade ruby to 4.0.10` and `ci: backend and frontend jobs`). It was already pushed, so history was left as is.
 - **Not done (future work):** PostgreSQL runs in a container on the same instance with no automated backups. Production would use RDS or scheduled `pg_dump` to S3.
 
-### M2 – Authentication
+### M2 – Authentication ✅
 
 **Goal:** nothing is visible without logging in.
 
@@ -100,6 +100,19 @@ Commits: `feat(auth): session login for HR manager` · `feat(ui): login page and
 
 **Done when:** logged-out users are sent to login, and logged-in users see the shell.
 
+**Result:** the session API (`GET`/`POST`/`DELETE /api/v1/session`) and the React login page, route guard and logout are live. Every API controller requires login by default.
+
+**Deviations:**
+
+- **Generator output trimmed for an API.** `bin/rails generate authentication` targets HTML apps. The concern now returns 401 JSON instead of redirecting, the session controller moved to `Api::V1` and returns JSON, and the generated password reset (controller, mailer, views) and Action Cable connection were removed: password reset is out of scope.
+- **Cookies added back to the API stack** (`ActionDispatch::Cookies` middleware and `ActionController::Cookies`). The session cookie is signed, httponly and `SameSite=Lax`, and `Secure` in production through `force_ssl`. CSRF protection: state-changing API requests must be `Content-Type: application/json` (415 otherwise). An HTML form can't send JSON, and a cross-origin JSON request needs a CORS preflight that we never allow. `SameSite=Lax` alone wasn't enough: it is per site, so sibling subdomains count as same-site, and login needs no cookie at all (login CSRF). No CSRF token needed.
+- **`FrontendController` inherits from `ActionController::API`**, not `ApplicationController`, so the login requirement and future API behaviour (JSON errors, pagination) never apply to the HTML fallback. `ApplicationController` stays "API, login required" with no exceptions; `HealthController` opts out explicitly.
+- **Seed credentials:** production reads `HR_MANAGER_EMAIL` / `HR_MANAGER_PASSWORD` (passed through Kamal secrets) and stops if they are missing; development falls back to `hr@example.com` / `password`.
+- **CI prepares the test database with `db:create db:schema:load`** instead of `db:prepare`, which also runs the seed on a new database. The seed aborted in CI, and seed rows would sit outside the specs' transactions.
+- **Extra commits:** `fix(ui): handle auth edge cases in login and logout` came from code review (only a 401 means logged out, logout when the session had already ended, a disabled button while logging out, unexpected response bodies). `chore(deps): remove unused image_processing gem` removed a `rails new` default that nothing uses.
+- **Moved to M3:** sending the user back to login when any later API call returns 401 (a session that expires while the app is open). M3 brings the first data endpoints and TanStack Query, where this belongs.
+- **Not done (future work):** a retry button when the first session check fails ("Reload the page" for now); sessions don't expire on the server (the cookie is permanent until logout).
+
 ### M3 – Employee list and seed
 
 **Goal:** HR sees all 10,000 employees, a page at a time.
@@ -108,6 +121,7 @@ Commits: `feat(auth): session login for HR manager` · `feat(ui): login page and
 - `config/compensation.yml` and `Country` / `ExchangeRates`, with specs
 - Model validations with specs (required fields, uniqueness, salary > 0, hire date not in the future)
 - Deterministic seed: fixed random seed, `insert_all`, 10,000 employees, each with 1–3 salary changes, finishing in seconds
+- Carried over from M2: a 401 from any API call clears the user and sends them to login
 - `GET /api/v1/employees` with pagination (Pagy) and a request spec
 - React: paginated table (code, name, title, department, country, salary with currency, status)
 
