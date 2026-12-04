@@ -23,7 +23,13 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
 
   if (response.status === 204) return undefined as T
-  return (await response.json()) as T
+
+  try {
+    return (await response.json()) as T
+  } catch {
+    // Empty or non-JSON body where JSON was expected
+    throw new ApiError(response.status, 'Unexpected response from server')
+  }
 }
 
 // Rails returns { error: "..." }; fall back to the default message otherwise.

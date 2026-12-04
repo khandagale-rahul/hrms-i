@@ -36,6 +36,29 @@ describe('App', () => {
       expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument()
     })
 
+    it('shows a server error instead of the login page when the session check fails', async () => {
+      stubApi({ 'GET /api/v1/session': () => new Response(null, { status: 500 }) })
+
+      renderApp('/')
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not check your login')
+      expect(screen.queryByRole('heading', { name: 'Log in' })).not.toBeInTheDocument()
+    })
+
+    it('recovers when the user logs in after a failed session check', async () => {
+      stubApi({
+        'GET /api/v1/session': () => new Response(null, { status: 500 }),
+        'POST /api/v1/session': () => Response.json(hr, { status: 201 }),
+        'GET /api/v1/health': healthOk,
+      })
+      renderApp('/login')
+
+      await fillInLogin('hr@example.com', 's3cret')
+
+      expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
+      expect(screen.queryByText(/Could not check your login/)).not.toBeInTheDocument()
+    })
+
     it('logs in and shows the app shell', async () => {
       const fetchSpy = stubApi({
         'GET /api/v1/session': unauthorized,
@@ -108,6 +131,48 @@ describe('App', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Log out' }))
 
       expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
+    })
+
+    it('returns to the login page when the session had already ended', async () => {
+      stubApi({
+        'GET /api/v1/session': () => Response.json(hr),
+        'GET /api/v1/health': healthOk,
+        'DELETE /api/v1/session': unauthorized,
+      })
+      renderApp('/')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+
+      expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
+    })
+
+    it('disables the logout button while logging out', async () => {
+      stubApi({
+        'GET /api/v1/session': () => Response.json(hr),
+        'GET /api/v1/health': healthOk,
+        'DELETE /api/v1/session': () => new Promise<Response>(() => {}),
+      })
+      renderApp('/')
+
+      const button = await screen.findByRole('button', { name: 'Log out' })
+      await userEvent.click(button)
+
+      expect(button).toBeDisabled()
+    })
+
+    it('stays logged in and shows the server error when logout fails', async () => {
+      stubApi({
+        'GET /api/v1/session': () => Response.json(hr),
+        'GET /api/v1/health': healthOk,
+        'DELETE /api/v1/session': () =>
+          Response.json({ error: 'Something went wrong' }, { status: 500 }),
+      })
+      renderApp('/')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong')
+      expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
     })
 
     it('shows the API as unavailable when the health check fails', async () => {

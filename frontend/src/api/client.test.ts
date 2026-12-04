@@ -26,6 +26,15 @@ describe('api client', () => {
     await expect(deleteJson('/api/x')).resolves.toBeUndefined()
   })
 
+  it('raises ApiError when a success response other than 204 is empty', async () => {
+    stubApi({ 'POST /api/x': () => new Response(null, { status: 201 }) })
+
+    await expect(postJson('/api/x', {})).rejects.toMatchObject({
+      status: 201,
+      message: 'Unexpected response from server',
+    })
+  })
+
   it('raises ApiError with the status and the server message', async () => {
     stubApi({ 'GET /api/x': () => Response.json({ error: 'Nope' }, { status: 401 }) })
 
@@ -33,6 +42,15 @@ describe('api client', () => {
 
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ status: 401, message: 'Nope' })
+  })
+
+  it('raises ApiError when a success response is not JSON', async () => {
+    stubApi({ 'GET /api/x': () => new Response('<html>', { status: 200 }) })
+
+    await expect(getJson('/api/x')).rejects.toMatchObject({
+      status: 200,
+      message: 'Unexpected response from server',
+    })
   })
 
   it('raises ApiError with a generic message when the body is not JSON', async () => {
