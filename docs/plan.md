@@ -38,8 +38,8 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
 | M2  | Authentication                | 0.5 h  | done   |
 | M3  | Employee list and seed        | 1.5 h  | done   |
 | M4  | Search, filter, sort          | 1 h    | done   |
-| M5  | Create and edit employee      | 1 h    | next   |
-| M6  | Salary changes and history    | 1 h    | todo   |
+| M5  | Create and edit employee      | 1 h    | done   |
+| M6  | Salary changes and history    | 1 h    | next   |
 | M7  | Mark as leaver                | 0.5 h  | todo   |
 | M8  | Insights: pay in a country    | 1 h    | todo   |
 | M9  | Insights: cross-country, cost | 1 h    | todo   |
@@ -173,13 +173,30 @@ Commits: `feat: employee search query object` · `feat(api): list filters and so
 - **Code review fixes:** the search box follows Back and Forward, and a search still being typed can't undo a Back; a trailing space doesn't jump to page 1; a loading sign (not a wrong "no results" message) shows while new results load; an error shows if the filter options fail to load.
 - **Not done (future work):** the job title dropdown lists every title whatever department is chosen. Titles have no department in the database (only the seed pairs them), so some combinations always return nothing. Linking titles to departments is a data model change for later.
 
-### M5 – Create and edit employee
+### M5 – Create and edit employee ✅
 
 - `POST` / `PATCH /api/v1/employees`; the creation salary becomes the first salary change; the code is generated
 - Errors returned as `{ errors: { field: [...] } }`; request specs for the happy path and each validation
 - React: create/edit form showing errors next to fields; employee detail page
 
 Commits: `feat(api): create and update employee` · `feat(ui): employee form and detail page`
+
+**Result:** HR adds an employee (the code is generated and the salary becomes the first salary change), opens any employee's page from the list, and edits their details. Rails' errors show under each field.
+
+**Deviations:**
+
+- **Logic in services:** `Employees::Create` and `Employees::Update` (in `app/services/`) keep the controller thin. The plan only named services for M6 and M7.
+- **Editing the hire date moves the starting salary.** The first salary change is dated the hire date, so a corrected hire date moves it too, in the same transaction. The new date must be before any later salary change ("must be before the salary change on 1 April 2025"). Chosen over leaving the salary in place, which would make a hire date entered too early impossible to fix.
+- **A country change must keep the currency.** Code review found that changing the country (India → US) silently turned ₹1,200,000 into $1,200,000, history included, because amounts take their currency from the country. Edits now allow only a country with the same currency; moving someone to another currency is listed as left out in REQUIREMENTS.md.
+- **The edit locks the employee row**, so two edits at once can't both move the starting salary from an old hire date (code review).
+- **A duplicate email caught by the unique index** (two saves racing past the validation) is an email field error, not a 500.
+- **Salary, status and leaving date are not editable here.** They belong to M6 and M7; the API ignores them on update.
+- **Error keys match the params** (`country_id`, not `country`), via `ValidationErrorsSerializer`, so React puts each message under its field without a mapping. A blank field gets only "can't be blank" (not also "is invalid" or "is not a number"), and a future hire date says "can't be in the future".
+- **`rescue_from` for `RecordNotFound` (404) and `ParameterMissing` (400)** in `ApplicationController`, as `{ error }`.
+- **Rails is the only validator.** Form fields show an asterisk but have no browser validation (`noValidate`), so every rule and message comes from Rails.
+- **The form's country list is not narrowed by currency on edit.** Rails' error explains the rule; React doesn't repeat it.
+- **Code review fixes (UI):** errors for fields the form doesn't show are named ("Left on must be …"); leaving the form while a save is running no longer redirects afterwards; a failed background refresh doesn't put an error over a loaded page; `formatDate` doesn't roll impossible dates over.
+- **Not done (future work):** after editing a leaver's hire date to after their leaving date, the error reads "Left on must be greater than or equal to …"; M7 owns leaving dates and will word it better. A new top-level `app/` folder (`app/services`) needs a Rails server restart in development.
 
 ### M6 – Salary changes and history
 

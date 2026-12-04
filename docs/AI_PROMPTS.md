@@ -275,3 +275,23 @@ How AI tools were used to build this app. Each entry records the prompt, what ca
 **My decision:** Fixed each with a test. Left the job title list unfiltered by department, as the data model has no such link, and recorded it as future work.
 
 **Lesson:** Keeping list state in the URL is simple until history navigation and debouncing meet. Tests that press "Back" belong in the first version of the page.
+
+### M5 – What happens to the salary when the hire date changes?
+
+**Prompt:** "Let's start milestone 5."
+
+**AI output:** The plan noted that the first salary change is dated the hire date, so editing the hire date leaves a choice: move the starting salary with it, or leave it and refuse any hire date after it. It recommended moving it, because otherwise a hire date entered too early could never be fixed.
+
+**My decision:** Moving it (option A), and merged the plan's five steps into three commits: API, UI, docs.
+
+**Lesson:** A denormalised or derived date has to answer "what happens when the source changes" before the edit form exists, not after.
+
+### M5 – Code review found a currency bug in a plain edit
+
+**Prompt:** The usual loop: failing specs, code, then one review round per step ("don't do 2nd code review here").
+
+**AI output:** The review showed that changing an employee's country from India to the US turns ₹1,200,000 into $1,200,000, history included, because salary amounts take their currency from the country. It asked how editing the country should work instead of picking a fix. It also found that two edits at once could leave the starting salary after the hire date, and on the UI side that a save finishing after the user had left the form pulled them back to it.
+
+**My decision:** Allowed a country change only within the same currency (fixes typos like Germany → France) and listed moving someone to another currency as left out. Locked the employee row during edits. Fixed the UI findings with tests.
+
+**Lesson:** "Currency comes from the country" was a good rule for consistency, but it made the country field quietly control the meaning of every stored amount. Reviews are good at finding where one field quietly controls another; a product question like this is mine to answer, not the AI's.
