@@ -4,10 +4,15 @@ module Api
       # Salary changes and leaving have their own flows: the salary is only set on create.
       DETAILS = %i[full_name email country_id department_id job_title_id hire_date].freeze
 
+      # JSON is one page of the list; CSV (/employees.csv) is every employee that matches.
       def index
         scope = Employees::Search.new(search_params, scope: Employee.includes(:job_title, :department, country: :currency)).call
-        employees, meta = paginate(scope)
-        render json: { employees: employees.map { EmployeeSerializer.new(it).as_json }, meta: }
+        if request.format.csv?
+          send_data EmployeeCsv.new(scope).call, type: :csv, filename: "employees-#{Date.current.iso8601}.csv"
+        else
+          employees, meta = paginate(scope)
+          render json: { employees: employees.map { EmployeeSerializer.new(it).as_json }, meta: }
+        end
       end
 
       def show

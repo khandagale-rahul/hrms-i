@@ -1,6 +1,10 @@
 require "rails_helper"
 
 RSpec.describe "Employees API", type: :request do
+  def csv_codes
+    CSV.parse(response.body.delete_prefix(EmployeeCsv::BOM), headers: true).map { it["Employee code"] }
+  end
+
   describe "GET /api/v1/employees" do
     it "requires a login", :aggregate_failures do
       get "/api/v1/employees"
@@ -156,6 +160,73 @@ RSpec.describe "Employees API", type: :request do
       many = count_queries { get "/api/v1/employees", params: { sort: "salary" } }
 
       expect(many).to eq(few)
+    end
+  end
+
+  describe "GET /api/v1/employees.csv" do
+    it "requires a login" do
+      get "/api/v1/employees.csv"
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    context "when logged in" do
+      before { log_in }
+
+      it "downloads a CSV file named with today's date", :aggregate_failures do
+        get "/api/v1/employees.csv"
+
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq("text/csv")
+        expect(response.headers["Content-Disposition"]).to include(%(attachment; filename="employees-#{Date.current.iso8601}.csv"))
+      end
+
+      it "includes every employee, not one page" do
+        employees = create_list(:employee, 30)
+
+        get "/api/v1/employees.csv"
+
+        expect(csv_codes).to eq(employees.map { it.reload.employee_code })
+      end
+
+      it "ignores a page param" do
+        create_list(:employee, 3)
+
+        get "/api/v1/employees.csv", params: { page: 2, per_page: 1 }
+
+        expect(csv_codes.size).to eq(3)
+      end
+
+      it "runs the same number of queries however many employees there are" do
+        create(:employee)
+        few = count_queries { get "/api/v1/employees.csv" }
+        create_list(:employee, 20)
+        many = count_queries { get "/api/v1/employees.csv" }
+
+        expect(many).to eq(few)
+      end
+    end
+  end
+
+  describe "GET /api/v1/employees.csv with search, filters and sort" do
+    let(:country) { create(:country) }
+    let!(:low) { create(:employee, full_name: "Ana Low", country:, current_salary: "100.00") }
+    let!(:high) { create(:employee, full_name: "Ana High", country:, current_salary: "900.00") }
+    let(:params) { { q: "ana", country_id: country.id, status: "active", sort: "salary", direction: "desc" } }
+
+    before do
+      create(:employee, full_name: "Ana Elsewhere")
+      create(:employee, :left, full_name: "Ana Left", country:)
+      log_in
+    end
+
+    it "returns the same employees in the same order as the list", :aggregate_failures do
+      get "/api/v1/employees", params: params.merge(per_page: 100)
+      list_codes = response.parsed_body["employees"].pluck("employee_code")
+      get "/api/v1/employees.csv", params: params
+
+      expect(csv_codes).to eq([ high, low ].map { it.reload.employee_code })
+      expect(csv_codes).to eq(list_codes)
     end
   end
 
