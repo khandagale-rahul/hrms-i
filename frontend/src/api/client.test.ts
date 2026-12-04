@@ -1,4 +1,4 @@
-import { ApiError, deleteJson, getJson, onUnauthorized, postJson } from './client'
+import { ApiError, deleteJson, getJson, onUnauthorized, patchJson, postJson } from './client'
 import { stubApi } from '../test/stubApi'
 
 describe('api client', () => {
@@ -18,6 +18,41 @@ describe('api client', () => {
         headers: expect.objectContaining({ 'Content-Type': 'application/json' }),
       }),
     )
+  })
+
+  it('sends PATCH as JSON', async () => {
+    const fetchSpy = stubApi({ 'PATCH /api/x': () => Response.json({ ok: true }) })
+
+    await expect(patchJson('/api/x', { a: 1 })).resolves.toEqual({ ok: true })
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/x',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: '{"a":1}',
+        headers: expect.objectContaining({ 'Content-Type': 'application/json' }),
+      }),
+    )
+  })
+
+  it('raises ApiError with the field errors Rails returns', async () => {
+    stubApi({
+      'POST /api/x': () => Response.json({ errors: { email: ['has already been taken'] } }, { status: 422 }),
+    })
+
+    await expect(postJson('/api/x', {})).rejects.toMatchObject({
+      status: 422,
+      fieldErrors: { email: ['has already been taken'] },
+    })
+  })
+
+  it('has no field errors when the body has none, or has them in an unexpected shape', async () => {
+    stubApi({
+      'GET /api/x': () => Response.json({ error: 'Nope' }, { status: 400 }),
+      'GET /api/y': () => Response.json({ errors: { email: 'taken', name: [1] } }, { status: 422 }),
+    })
+
+    await expect(getJson('/api/x')).rejects.toMatchObject({ fieldErrors: {} })
+    await expect(getJson('/api/y')).rejects.toMatchObject({ fieldErrors: {} })
   })
 
   it('sends DELETE as JSON and handles the empty response', async () => {

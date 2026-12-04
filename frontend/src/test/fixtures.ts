@@ -3,6 +3,7 @@ import type { ReferenceData } from '../api/referenceData'
 
 let nextId = 1
 
+// Ids match referenceData() below.
 export function buildEmployee(overrides: Partial<Employee> = {}): Employee {
   const id = nextId++
   return {
@@ -11,8 +12,11 @@ export function buildEmployee(overrides: Partial<Employee> = {}): Employee {
     full_name: `Employee ${id}`,
     email: `employee${id}@acme.example`,
     job_title: 'Software Engineer',
+    job_title_id: 5,
     department: 'Engineering',
+    department_id: 3,
     country: { code: 'GB', name: 'United Kingdom' },
+    country_id: 2,
     currency: 'GBP',
     current_salary: '54000.00',
     status: 'active',

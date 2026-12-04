@@ -1,4 +1,4 @@
-import { formatMoney } from './format'
+import { formatDate, formatMoney } from './format'
 
 describe('formatMoney', () => {
   it('formats a decimal string in its currency', () => {
@@ -15,5 +15,16 @@ describe('formatMoney', () => {
 
   it('keeps large amounts exact', () => {
     expect(formatMoney('9999999999.99', 'USD')).toBe('$9,999,999,999.99')
+  })
+})
+
+describe('formatDate', () => {
+  it('formats an ISO date with the month name', () => {
+    expect(formatDate('2024-03-01')).toBe('1 March 2024')
+  })
+
+  it('returns anything that is not a date as is', () => {
+    expect(formatDate('soon')).toBe('soon')
+    expect(formatDate('2024-02-30')).toBe('2024-02-30')
   })
 })

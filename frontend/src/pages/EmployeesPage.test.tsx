@@ -72,6 +72,15 @@ describe('EmployeesPage', () => {
     expect(within(rows[2]).getByText('Left')).toBeInTheDocument()
   })
 
+  it('links each name to the employee’s page, and offers to add one', async () => {
+    stubPage({ 'GET /api/v1/employees?page=1': employeesPage([buildEmployee({ id: 7, full_name: 'Thomas Walker' })]) })
+
+    renderPage()
+
+    expect(await screen.findByRole('link', { name: 'Thomas Walker' })).toHaveAttribute('href', '/employees/7')
+    expect(screen.getByRole('link', { name: 'Add employee' })).toHaveAttribute('href', '/employees/new')
+  })
+
   it('shows the total and the current page', async () => {
     stubPage({
       'GET /api/v1/employees?page=1': employeesPage([buildEmployee()], { total_count: 10000, total_pages: 400 }),

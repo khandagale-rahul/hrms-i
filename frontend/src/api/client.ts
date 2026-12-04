@@ -1,10 +1,15 @@
+/** Rails' validation errors: messages by field name, e.g. { email: ["has already been taken"] }. */
+export type FieldErrors = Record<string, string[]>
+
 export class ApiError extends Error {
   readonly status: number
+  readonly fieldErrors: FieldErrors
 
-  constructor(status: number, message = `Request failed with status ${status}`) {
+  constructor(status: number, message = `Request failed with status ${status}`, fieldErrors: FieldErrors = {}) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.fieldErrors = fieldErrors
   }
 }
 
@@ -43,7 +48,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       sessionGeneration++
       unauthorizedHandler?.()
     }
-    throw new ApiError(response.status, await errorMessage(response))
+    const { message, fieldErrors } = await errorDetails(response)
+    throw new ApiError(response.status, message, fieldErrors)
   }
 
   // Logging in starts a new session.
@@ -59,17 +65,29 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
 }
 
-// Rails returns { error: "..." }; fall back to the default message otherwise.
-async function errorMessage(response: Response): Promise<string | undefined> {
+// Rails returns { error: "..." }, or { errors: { field: [...] } } for validation.
+// Anything else falls back to the default message and no field errors.
+async function errorDetails(response: Response): Promise<{ message?: string; fieldErrors?: FieldErrors }> {
+  let body: unknown
   try {
-    const body: unknown = await response.json()
-    if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') {
-      return body.error
-    }
+    body = await response.json()
   } catch {
-    // Not JSON
+    return {} // Not JSON
   }
-  return undefined
+  if (!body || typeof body !== 'object') return {}
+
+  const message = 'error' in body && typeof body.error === 'string' ? body.error : undefined
+  const fieldErrors = 'errors' in body && isFieldErrors(body.errors) ? body.errors : undefined
+  return { message, fieldErrors }
+}
+
+function isFieldErrors(value: unknown): value is FieldErrors {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.values(value).every((messages) => Array.isArray(messages) && messages.every((m) => typeof m === 'string'))
+  )
 }
 
 export function getJson<T>(path: string): Promise<T> {
@@ -78,6 +96,10 @@ export function getJson<T>(path: string): Promise<T> {
 
 export function postJson<T>(path: string, body: unknown): Promise<T> {
   return request<T>('POST', path, body)
+}
+
+export function patchJson<T>(path: string, body: unknown): Promise<T> {
+  return request<T>('PATCH', path, body)
 }
 
 export function deleteJson(path: string): Promise<void> {

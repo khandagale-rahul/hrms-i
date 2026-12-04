@@ -1,4 +1,4 @@
-import { getJson } from './client'
+import { getJson, patchJson, postJson } from './client'
 
 export type Employee = {
   id: number
@@ -6,8 +6,11 @@ export type Employee = {
   full_name: string
   email: string
   job_title: string
+  job_title_id: number
   department: string
+  department_id: number
   country: { code: string; name: string }
+  country_id: number
   currency: string
   /** Decimal string, e.g. "54000.50". */
   current_salary: string
@@ -34,4 +37,28 @@ export function fetchEmployees(page: number, params: ListParams = {}): Promise<E
     if (value) query.set(key, value)
   }
   return getJson<EmployeesPage>(`/api/v1/employees?${query}`)
+}
+
+/** What the employee form sends. Ids and amounts stay strings; Rails validates and converts them. */
+export type EmployeeDetails = {
+  full_name: string
+  email: string
+  country_id: string
+  department_id: string
+  job_title_id: string
+  hire_date: string
+  /** Only when adding an employee: later salaries are salary changes. */
+  current_salary?: string
+}
+
+export function fetchEmployee(id: string): Promise<Employee> {
+  return getJson<Employee>(`/api/v1/employees/${encodeURIComponent(id)}`)
+}
+
+export function createEmployee(details: EmployeeDetails): Promise<Employee> {
+  return postJson<Employee>('/api/v1/employees', { employee: details })
+}
+
+export function updateEmployee(id: number, details: EmployeeDetails): Promise<Employee> {
+  return patchJson<Employee>(`/api/v1/employees/${id}`, { employee: details })
 }

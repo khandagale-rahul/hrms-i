@@ -1,6 +1,6 @@
 import {
   Alert,
-  Badge,
+  Anchor,
   Button,
   Group,
   Loader,
@@ -16,10 +16,11 @@ import {
 import { useDebouncedCallback } from '@mantine/hooks'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { fetchEmployees, LIST_PARAMS, type Employee, type ListParams } from '../api/employees'
 import { fetchReferenceData } from '../api/referenceData'
+import { StatusBadge } from '../components/StatusBadge'
 import { formatMoney } from '../format'
 
 const paginationLabels = { first: 'First page', previous: 'Previous page', next: 'Next page', last: 'Last page' }
@@ -64,7 +65,12 @@ export function EmployeesPage() {
 
   return (
     <Stack>
-      <Title order={2}>Employees</Title>
+      <Group justify="space-between">
+        <Title order={2}>Employees</Title>
+        <Button component={Link} to="/employees/new">
+          Add employee
+        </Button>
+      </Group>
       <ListFilters params={listParams} filtered={filtered} onChange={updateList} />
       {isPending && (
         <Group role="status" gap="xs">
@@ -272,7 +278,11 @@ function EmployeesTable({
           {employees.map((employee) => (
             <Table.Tr key={employee.id}>
               <Table.Td>{employee.employee_code}</Table.Td>
-              <Table.Td>{employee.full_name}</Table.Td>
+              <Table.Td>
+                <Anchor component={Link} to={`/employees/${employee.id}`}>
+                  {employee.full_name}
+                </Anchor>
+              </Table.Td>
               <Table.Td>{employee.job_title}</Table.Td>
               <Table.Td>{employee.department}</Table.Td>
               <Table.Td>{employee.country.name}</Table.Td>
@@ -280,9 +290,7 @@ function EmployeesTable({
                 {formatMoney(employee.current_salary, employee.currency)}
               </Table.Td>
               <Table.Td>
-                <Badge color={employee.status === 'active' ? 'green' : 'gray'} variant="light">
-                  {employee.status === 'active' ? 'Active' : 'Left'}
-                </Badge>
+                <StatusBadge status={employee.status} />
               </Table.Td>
             </Table.Tr>
           ))}
