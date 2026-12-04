@@ -22,6 +22,14 @@ RSpec.describe "Employees API", type: :request do
         expect(response.parsed_body["meta"]).to eq("page" => 1, "per_page" => 25, "total_count" => 30, "total_pages" => 2)
       end
 
+      it "leaves the salary history out of the list" do
+        create(:salary_change)
+
+        get "/api/v1/employees"
+
+        expect(response.parsed_body["employees"].first).not_to have_key("salary_history")
+      end
+
       it "returns a later page" do
         employees = create_list(:employee, 30)
 
@@ -178,6 +186,33 @@ RSpec.describe "Employees API", type: :request do
           expect(response.parsed_body).to eq("error" => "Employee not found")
         end
       end
+    end
+  end
+
+  describe "GET /api/v1/employees/:id salary history" do
+    let(:employee) { create(:employee, hire_date: Date.new(2024, 3, 1)) }
+
+    before do
+      log_in
+      { "2024-03-01" => "50000.00", "2025-09-01" => "61000.25", "2025-01-01" => "55000.00" }.each do |effective_on, amount|
+        create(:salary_change, employee:, amount:, effective_on:)
+      end
+    end
+
+    it "returns the salary history, newest first, with amounts as strings" do
+      get "/api/v1/employees/#{employee.id}"
+
+      expect(response.parsed_body["salary_history"]).to eq(
+        [ %w[61000.25 2025-09-01], %w[55000.00 2025-01-01], %w[50000.00 2024-03-01] ].map { |amount, effective_on| { "amount" => amount, "effective_on" => effective_on } }
+      )
+    end
+
+    it "loads the salary history without a query per change" do
+      few = count_queries { get "/api/v1/employees/#{employee.id}" }
+      create(:salary_change, employee:, effective_on: Date.new(2025, 12, 1))
+      many = count_queries { get "/api/v1/employees/#{employee.id}" }
+
+      expect(many).to eq(few)
     end
   end
 

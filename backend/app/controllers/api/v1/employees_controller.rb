@@ -11,7 +11,8 @@ module Api
       end
 
       def show
-        render json: EmployeeSerializer.new(Employee.includes(:job_title, :department, country: :currency).find(params[:id]))
+        employee = Employee.includes(:job_title, :department, :salary_changes, country: :currency).find(params[:id])
+        render json: EmployeeSerializer.new(employee, with_history: true)
       end
 
       def create
@@ -32,7 +33,7 @@ module Api
 
         def render_result(saved, employee, status:)
           if saved
-            render json: EmployeeSerializer.new(employee), status:
+            render json: EmployeeSerializer.new(employee, with_history: true), status:
           else
             render json: ValidationErrorsSerializer.new(employee), status: :unprocessable_content
           end
