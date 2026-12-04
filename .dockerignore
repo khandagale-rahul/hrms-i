@@ -1,0 +1,35 @@
+# See https://docs.docker.com/engine/reference/builder/#dockerignore-file for more about ignoring files.
+# The build context is the repo root.
+
+# Git, CI, docs and Docker/Kamal config
+/.git/
+**/.gitignore
+/.github
+/docs
+/.dockerignore
+/Dockerfile*
+/backend/config/deploy*.yml
+/backend/.kamal
+/backend/.devcontainer
+
+# Secrets and env files
+**/.env*
+/backend/config/master.key
+/backend/config/credentials/*.key
+
+# Backend runtime files
+/backend/.bundle
+/backend/log/*
+!/backend/log/.keep
+/backend/tmp/*
+!/backend/tmp/.keep
+/backend/tmp/pids/*
+!/backend/tmp/pids/.keep
+/backend/storage/*
+!/backend/storage/.keep
+/backend/tmp/storage/*
+!/backend/tmp/storage/.keep
+
+# Frontend dependencies and build output (rebuilt in the image)
+/frontend/node_modules
+/frontend/dist
