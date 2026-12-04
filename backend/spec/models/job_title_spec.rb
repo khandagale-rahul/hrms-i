@@ -24,4 +24,13 @@ RSpec.describe JobTitle, type: :model do
 
     expect { described_class.insert_all!([ { name: "ENGINEERING" } ]) }.to raise_error(ActiveRecord::RecordNotUnique)
   end
+
+  context "when employees use it" do
+    let!(:job_title) { create(:employee).job_title }
+
+    it "is not destroyed", :aggregate_failures do
+      expect(job_title.destroy).to be(false)
+      expect(job_title.errors[:base]).to be_present
+    end
+  end
 end

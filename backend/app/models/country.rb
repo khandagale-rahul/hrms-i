@@ -1,5 +1,6 @@
 class Country < ApplicationRecord
   belongs_to :currency
+  has_many :employees, dependent: :restrict_with_error
 
   normalizes :code, with: ->(code) { code.strip.upcase }
   normalizes :name, with: ->(name) { name.strip }

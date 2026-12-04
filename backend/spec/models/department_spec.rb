@@ -24,4 +24,13 @@ RSpec.describe Department, type: :model do
 
     expect { described_class.insert_all!([ { name: "ENGINEERING" } ]) }.to raise_error(ActiveRecord::RecordNotUnique)
   end
+
+  context "when employees use it" do
+    let!(:department) { create(:employee).department }
+
+    it "is not destroyed", :aggregate_failures do
+      expect(department.destroy).to be(false)
+      expect(department.errors[:base]).to be_present
+    end
+  end
 end

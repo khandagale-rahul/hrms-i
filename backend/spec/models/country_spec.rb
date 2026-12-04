@@ -28,4 +28,13 @@ RSpec.describe Country, type: :model do
 
     expect(build(:country, code: "in")).not_to be_valid
   end
+
+  context "when employees use it" do
+    let!(:country) { create(:employee).country }
+
+    it "is not destroyed", :aggregate_failures do
+      expect(country.destroy).to be(false)
+      expect(country.errors[:base]).to be_present
+    end
+  end
 end
