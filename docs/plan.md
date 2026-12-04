@@ -42,8 +42,8 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
 | M6  | Salary changes and history    | 1 h    | done   |
 | M7  | Mark as leaver                | 0.5 h  | done   |
 | M8  | Insights: pay in a country    | 1 h    | done   |
-| M9  | Insights: cross-country, cost | 1 h    | next   |
-| M10 | CSV export                    | 0.5 h  | todo   |
+| M9  | Insights: cross-country, cost | 1 h    | done   |
+| M10 | CSV export                    | 0.5 h  | next   |
 | M11 | Polish, docs, demo            | 1 h    | todo   |
 
 Total ≈ 10.5 h. If time runs short, cut in this order: M10 → M9 cost-by-department → M7 (and move each cut item into "left out" in REQUIREMENTS.md).
@@ -261,7 +261,7 @@ Commits: `feat: pay distribution insight` · `feat(api): insights endpoint` · `
 - **No country is picked by default:** the page asks for one first.
 - **Not done:** a composite index on `(country_id, status, job_title_id)`; the query takes ~1 ms on the largest country (2,793 people), so M11 can decide. An id like `1abc` is read as `1`, as on every Rails endpoint.
 
-### M9 – Insights: cross-country and cost
+### M9 – Insights: cross-country and cost ✅
 
 - `Insights::CountryComparison`: the same stats per country in USD
 - `Insights::CostBreakdown`: headcount and total cost by country and by department, in USD
@@ -269,6 +269,17 @@ Commits: `feat: pay distribution insight` · `feat(api): insights endpoint` · `
 - Specs with hand-built data, plus a conversion-consistency spec
 
 Commits: `feat: country comparison insight` · `feat: cost breakdown insight` · `feat(ui): comparison and cost views`
+
+**Result:** the Insights page has three tabs (kept in the URL as `?view=`): "Pay in a country" (M8), "Compare countries" and "Cost". The comparison shows every country's min, quartiles, average and max in USD, optionally for one job title, with each country's rate and small groups flagged. Cost shows the headcount and annual salary cost by country (local and USD) and by department (USD), with the total. Both queries take ~1 ms on the seed.
+
+**Deviations:**
+
+- **Two commits, not three:** both insights went into one backend commit; the UI went in with the docs.
+- **The M8 query now groups by country (`Insights::PayStats`).** The same SQL serves one country (M8) and every country (M9), so the comparison is one query, not one per country. The M8 specs pass unchanged.
+- **The comparison takes an optional job title.** Comparing whole countries mixes their job mix; "Software Engineer in each country" is the like-for-like question. It sends USD only (local figures are on the M8 view) and sorts by USD median, highest first.
+- **Cost uses one `GROUPING SETS` query** for the by-country, by-department and overall rows. USD totals are exact sums rounded once, so rounded rows may not add up to the rounded total to the cent; the page says so. A country's USD total is worked out from the rate the response shows (review finding), so the two always agree.
+- **Rates sit on the country rows.** The total and department costs mix currencies, so they carry no single rate; the page points to the per-country rates and their date.
+- **Small groups are flagged, not hidden,** as in M8: a country with one person in a job title shows that salary, which the HR Manager can see anyway.
 
 ### M10 – CSV export
 

@@ -121,7 +121,7 @@ describe('App', () => {
       renderApp('/employees')
 
       await user.click(await screen.findByRole('link', { name: 'Insights' }))
-      expect(await screen.findByRole('heading', { name: 'Pay in a country' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Insights' })).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Insights' })).toHaveAttribute('aria-current', 'page')
 
       await user.click(screen.getByRole('link', { name: 'Employees' }))

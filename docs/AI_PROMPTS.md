@@ -345,3 +345,14 @@ How AI tools were used to build this app. Each entry records the prompt, what ca
 **My decision:** Kept the exact version, asked for one raw SQL string with `find_by_sql`, and had the worked example added as a comment. Fixed the 500 (`params.expect`). Left the composite index for M11, as the query takes ~1 ms.
 
 **Lesson:** Correct code isn't enough if I can't explain it in an interview. Asking "explain it with an example" turned the SQL from clever into readable, and the example now sits next to the code and matches the specs.
+
+### M9 – Same SQL, one more column
+
+**Prompt:** "Let start milestone m9, plan to do it in <=2 commits, limit code reviews to max 2. show me logic(code) in the plan itself." Then, on the plan: "logic is same as PayDistribution, right? if yes, why not follow same way of SQL?"
+
+**AI output:** The plan grouped the M8 query by country, so one query serves both views, but rewrote the quartiles in a new style (`CROSS JOIN LATERAL` with `FILTER`). Asked, it agreed the logic was the same and showed the M8 SQL with four small changes (`country_id` in each step, `GROUP BY`, matching the quartile subqueries by country). Cost used one `GROUPING SETS` query. Review round 1 found that a country's USD cost was computed with the rate read in the SQL but shown next to a rate read in a second query; round 2 found that `?view=toString` blanked the Insights page (`in` matches inherited properties).
+
+**My decision:** Kept the M8 SQL shape. Fixed both review findings (the country's USD cost now comes from the rate it is shown with; `Object.hasOwn` plus a test). Left: rates on the mixed-currency totals, and hiding one-person groups (flagged, as in M8).
+
+**Lesson:** When new code does what existing code already does, ask for the existing shape. A smaller diff against code I already understand is easier to review and to explain than a "better" rewrite.
+

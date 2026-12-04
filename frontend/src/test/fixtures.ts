@@ -1,5 +1,5 @@
 import type { Employee, EmployeesPage } from '../api/employees'
-import type { PayDistribution } from '../api/insights'
+import type { CostBreakdown, CountryComparison, CountryPay, PayDistribution } from '../api/insights'
 import type { ReferenceData } from '../api/referenceData'
 
 let nextId = 1
@@ -80,6 +80,55 @@ export function payDistribution(overrides: Partial<PayDistribution> = {}): () =>
         p75: '20650.00',
         max: '23600.01',
       },
+      ...overrides,
+    })
+}
+
+// One country's row in GET /api/v1/insights/country_comparison: twelve employees in India.
+export function countryPay(overrides: Partial<CountryPay> = {}): CountryPay {
+  return {
+    country: { id: 1, name: 'India', currency: 'INR' },
+    headcount: 12,
+    small_group: false,
+    usd_rate: '0.0118',
+    rate_date: '2026-12-01',
+    usd: { min: '11800.00', p25: '14750.00', median: '17700.00', average: '17700.00', p75: '20650.00', max: '23600.01' },
+    ...overrides,
+  }
+}
+
+export function countryComparison(overrides: Partial<CountryComparison> = {}): () => Response {
+  return () => Response.json({ job_title: null, countries: [countryPay()], ...overrides })
+}
+
+// India (INR) and the United Kingdom (GBP), as GET /api/v1/insights/cost_breakdown returns them.
+export function costBreakdown(overrides: Partial<CostBreakdown> = {}): () => Response {
+  return () =>
+    Response.json({
+      headcount: 15,
+      usd_total: '535400.02',
+      by_country: [
+        {
+          country: { id: 2, name: 'United Kingdom', currency: 'GBP' },
+          usd_rate: '1.25',
+          rate_date: '2026-12-01',
+          headcount: 3,
+          local_total: '400000.00',
+          usd_total: '500000.00',
+        },
+        {
+          country: { id: 1, name: 'India', currency: 'INR' },
+          usd_rate: '0.0118',
+          rate_date: '2026-12-01',
+          headcount: 12,
+          local_total: '3000000.50',
+          usd_total: '35400.01',
+        },
+      ],
+      by_department: [
+        { department: { id: 3, name: 'Engineering' }, headcount: 10, usd_total: '400000.01' },
+        { department: { id: 4, name: 'Sales' }, headcount: 5, usd_total: '135400.00' },
+      ],
       ...overrides,
     })
 }
