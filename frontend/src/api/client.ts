@@ -1,21 +1,52 @@
 export class ApiError extends Error {
   readonly status: number
 
-  constructor(status: number) {
-    super(`Request failed with status ${status}`)
+  constructor(status: number, message = `Request failed with status ${status}`) {
+    super(message)
     this.name = 'ApiError'
     this.status = status
   }
 }
 
-export async function getJson<T>(path: string): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+
   const response = await fetch(path, {
-    headers: { Accept: 'application/json' },
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
   })
 
   if (!response.ok) {
-    throw new ApiError(response.status)
+    throw new ApiError(response.status, await errorMessage(response))
   }
 
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
+}
+
+// Rails returns { error: "..." }; fall back to the default message otherwise.
+async function errorMessage(response: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.json()
+    if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') {
+      return body.error
+    }
+  } catch {
+    // Not JSON
+  }
+  return undefined
+}
+
+export function getJson<T>(path: string): Promise<T> {
+  return request<T>('GET', path)
+}
+
+export function postJson<T>(path: string, body: unknown): Promise<T> {
+  return request<T>('POST', path, body)
+}
+
+export function deleteJson(path: string): Promise<void> {
+  return request<void>('DELETE', path)
 }

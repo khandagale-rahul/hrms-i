@@ -1,38 +1,23 @@
-import { useEffect, useState } from 'react'
-import { fetchHealth } from './api/health'
-
-type ApiStatus = 'checking' | 'ok' | 'unavailable'
-
-const statusLabels: Record<ApiStatus, string> = {
-  checking: 'API: checking…',
-  ok: 'API: ok',
-  unavailable: 'API: unavailable',
-}
+import { Navigate, Route, Routes } from 'react-router'
+import { AuthProvider } from './auth/AuthProvider'
+import { RequireAuth } from './auth/RequireAuth'
+import { AppShell } from './components/AppShell'
+import { HomePage } from './pages/HomePage'
+import { LoginPage } from './pages/LoginPage'
 
 function App() {
-  const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
-
-  useEffect(() => {
-    let cancelled = false
-
-    fetchHealth()
-      .then((health) => {
-        if (!cancelled) setApiStatus(health.status === 'ok' ? 'ok' : 'unavailable')
-      })
-      .catch(() => {
-        if (!cancelled) setApiStatus('unavailable')
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
   return (
-    <main>
-      <h1>Salary Management</h1>
-      <p role="status">{statusLabels[apiStatus]}</p>
-    </main>
+    <AuthProvider>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route element={<RequireAuth />}>
+          <Route element={<AppShell />}>
+            <Route index element={<HomePage />} />
+          </Route>
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AuthProvider>
   )
 }
 
