@@ -33,7 +33,7 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
 | #   | Milestone                    | Budget |
 | --- | ---------------------------- | ------ |
 | M0  | Requirements and plan        | done   |
-| M1  | Walking skeleton             | 1.5 h  |
+| M1  | Walking skeleton             | done   |
 | M2  | Authentication               | 0.5 h  |
 | M3  | Employee list and seed       | 1.5 h  |
 | M4  | Search, filter, sort         | 1 h    |
@@ -54,7 +54,7 @@ Total ≈ 10.5 h. If time runs short, cut in this order: M10 → M9 cost-by-depa
 - `docs/QnA.md`, `docs/REQUIREMENTS.md`, `docs/plan.md`, `docs/AI_PROMPTS.md`
 - Commit: `docs: add requirements, Q&A and delivery plan`
 
-### M1 – Walking skeleton
+### M1 – Walking skeleton ✅
 
 **Goal:** an empty app is live and CI is green, so deployment risk is retired on day one.
 
@@ -73,6 +73,20 @@ Total ≈ 10.5 h. If time runs short, cut in this order: M10 → M9 cost-by-depa
 Commits: `chore(backend): rails api with rspec and rubocop` · `feat(api): health endpoint` · `chore(frontend): react + vite + vitest` · `feat(ui): app shell calls health` · `ci: backend and frontend jobs` · `chore: kamal deploy to ec2` · `docs: readme setup`
 
 **Done when:** the live URL shows the shell and CI is green.
+
+**Result:** live at https://hrms.accruett.com with CI green.
+
+**Deviations:**
+
+- **Ruby 4.0.1 → 4.0.10.** Brakeman (run with `--exit-on-warn`, as in CI) flagged a critical CVE in 4.0.1, so Ruby was upgraded before the CI commit.
+- **`database.yml` reads `DATABASE_HOST`, `DATABASE_USERNAME` and `DATABASE_PASSWORD` from ENV.** The local server needs a password, and CI uses the same variables for its PostgreSQL service.
+- **Extra lint commit:** `rubocop-rspec` was installed but not loaded, and the Gemfile had lint offenses.
+- **Dockerfile moved to the repo root** so one build can see both `backend/` and `frontend/`. Kamal still runs from `backend/` with the build context set to `..`.
+- **Fallback route in its own commit** (`feat: serve react app from rails`), test-first, before the deploy commit.
+- **Server IP and domain come from ENV** (`backend/.env`, gitignored; template in `backend/.env.example`), not from `deploy.yml`. Kamal uses its local registry (no Docker Hub account) and the EC2 `ubuntu` user with sudo.
+- **TanStack Query deferred to M3.** One health call doesn't need it; `src/api/client.ts` is the shared fetch helper.
+- **Commit `c4e5c71`** is titled `feat(ui): app shell calls health` but contains the Ruby upgrade and the CI workflow (the planned `chore(backend): upgrade ruby to 4.0.10` and `ci: backend and frontend jobs`). It was already pushed, so history was left as is.
+- **Not done (future work):** PostgreSQL runs in a container on the same instance with no automated backups. Production would use RDS or scheduled `pg_dump` to S3.
 
 ### M2 – Authentication
 

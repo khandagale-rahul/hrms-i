@@ -1,8 +1,12 @@
 # Salary Management
 
+[![CI](https://github.com/khandagale-rahul/hrms-i/actions/workflows/ci.yml/badge.svg)](https://github.com/khandagale-rahul/hrms-i/actions/workflows/ci.yml)
+
 A web app for ACME's HR Manager to manage salary data for 10,000 employees across several countries and to answer "how does the organisation pay its people?", replacing a set of Excel sheets.
 
-> **Status:** M0 – requirements and plan are done. The app hasn't been built yet. See [progress](#progress).
+**Live:** https://hrms.accruett.com
+
+> **Status:** M1 done: the walking skeleton is live with CI. The app shell checks the API's health; features start in M2. See [progress](#progress).
 
 ## Docs
 
@@ -13,13 +17,13 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 | [Delivery plan](docs/plan.md)               | Milestones, architecture at a glance, definition of done, cut lines    |
 | [AI prompt log](docs/AI_PROMPTS.md)         | How AI was used: prompts, decisions, and how prompting improved        |
 
-## Planned stack
+## Stack
 
-- **Backend** (`backend/`): Ruby on Rails 8 API, PostgreSQL
-- **Frontend** (`frontend/`): React + TypeScript (Vite)
+- **Backend** (`backend/`): Ruby 4.0, Rails 8 API, PostgreSQL 17
+- **Frontend** (`frontend/`): React + TypeScript (Vite), Node 26
 - **Deploy:** one service. Rails serves the built frontend, so it's one origin with no CORS.
 - **Tests:** RSpec, Vitest + Testing Library
-- **CI:** GitHub Actions
+- **CI:** GitHub Actions: a backend job (RuboCop, Brakeman, bundler-audit, RSpec) and a frontend job (ESLint, Vitest, build)
 - **Hosting:** an AWS EC2 instance on our own domain, deployed with Kamal (Docker). HTTPS comes from kamal-proxy with Let's Encrypt, and PostgreSQL runs on the same instance as a Kamal accessory.
 
 ## How this is built
@@ -28,6 +32,53 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 - **Walking skeleton, then vertical slices:** each milestone delivers one feature end to end (database → API → UI).
 - **TDD** with small, incremental commits. The commit history shows how the app grew.
 - **AI-assisted** (Claude Code), with every key prompt and decision logged.
+
+## Local setup
+
+### Prerequisites
+
+- Ruby 4.0.10 (see `backend/.ruby-version`)
+- Node 26 and npm
+- PostgreSQL. If your server needs a host, user or password, export them before running Rails:
+
+  ```bash
+  export DATABASE_HOST=localhost DATABASE_USERNAME=<user> DATABASE_PASSWORD=<password>
+  ```
+
+### Install and run
+
+```bash
+# Backend: API on http://localhost:3000
+cd backend
+bundle install
+bin/rails db:prepare
+bin/rails server
+
+# Frontend: app on http://localhost:5173 (in a second terminal)
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. Vite proxies `/api` to Rails, so the page shows "API: ok" while Rails is running.
+
+### Tests and lint
+
+```bash
+# Backend
+cd backend
+bundle exec rspec
+bin/rubocop
+bin/brakeman --no-pager
+
+# Frontend
+cd frontend
+npm test
+npm run lint
+npm run build   # type-checks and builds
+```
+
+CI runs the same checks on every push to `main` and on pull requests.
 
 ## Deployment
 
@@ -74,7 +125,7 @@ Useful commands: `bin/kamal logs` (app logs), `bin/kamal console` (Rails console
 ## Progress
 
 - [x] M0 – Requirements and plan
-- [ ] M1 – Walking skeleton (CI + deploy)
+- [x] M1 – Walking skeleton (CI + deploy)
 - [ ] M2 – Authentication
 - [ ] M3 – Employee list and seed
 - [ ] M4 – Search, filter, sort
@@ -86,4 +137,4 @@ Useful commands: `bin/kamal logs` (app logs), `bin/kamal console` (Rails console
 - [ ] M10 – CSV export
 - [ ] M11 – Polish, docs, demo
 
-Setup instructions, a live URL and a demo video will be added as each milestone lands.
+Features, setup notes and a demo video are added as each milestone lands.

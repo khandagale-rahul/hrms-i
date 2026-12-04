@@ -105,3 +105,43 @@ How AI tools were used to build this app. Each entry records the prompt, what ca
 **My decision:** Accepted; added `CLAUDE.md`.
 
 **Lesson:** Keep AI working rules in the repo, not in chat history. They survive sessions and are reviewable like code.
+
+### M1 – Plan first, then change
+
+**Prompt:** "Let's move ahead with the next part of development." The AI found M1, noticed lint was red and fixed the Gemfile and RuboCop config before asking. I replied: "From now on, present me a plan, I will approve it, you then proceed and make changes, suggest a commit message. I will then review those changes and commit it."
+
+**AI output:** From then on, every step started with a short plan (goal, files, checks, what's out of scope). It stopped and asked again when work turned up something outside the approved plan, for example when the database needed ENV credentials.
+
+**My decision:** Kept this as the working rule and added it to `CLAUDE.md`.
+
+**Lesson:** Say how the AI should hand work over, not only what to build. A plan-approve gate keeps each commit reviewable and stops scope creep.
+
+### M1 – Security scan blocked CI
+
+**Prompt:** "Plan the CI jobs."
+
+**AI output:** While planning, it ran Rails' default Brakeman check locally. Brakeman exited 3 with a critical CVE in Ruby 4.0.1. It proposed upgrading to 4.0.10 (already installed) as its own commit before adding CI, and checked that a `ruby:4.0.10-slim` Docker image existed.
+
+**My decision:** Accepted.
+
+**Lesson:** Asking the AI to run every CI step locally before writing the workflow surfaced a failure that would have shown up as a red first CI run.
+
+### M1 – Keep infrastructure details out of the repo
+
+**Prompt:** "Local registry is fine. EC2 is up with a static IP … but I don't want to commit the domain and IP in this repo. Nothing is installed on the instance; let `kamal setup` do everything."
+
+**AI output:** Read the Kamal gem source to confirm `kamal setup` installs Docker for a root or passwordless-sudo user. It made `deploy.yml` read `KAMAL_HOST` and `APP_DOMAIN` with `ENV.fetch`, so a missing value stops the deploy with a clear error. `config.hosts` reads the domain from ENV, the values live in a gitignored `backend/.env`, and the image was tested locally with a throwaway PostgreSQL before handing over.
+
+**My decision:** Accepted. I corrected the SSH user mid-task (I log in as `ubuntu`, which has sudo, not as root), and asked for a `.env.example` and README deployment steps.
+
+**Lesson:** State constraints like "don't commit the IP" and "the server is empty" up front; they change the design, not only the values.
+
+### M1 – Simpler commit messages
+
+**Prompt:** "You don't have to mention each file in the commit message, just tell what's done in this commit, plain and simple."
+
+**AI output:** Switched to a subject plus a few plain bullets describing the change, still written from the diff.
+
+**My decision:** Accepted; updated the rule in `CLAUDE.md`.
+
+**Lesson:** Commit messages are for the reader of the history. What changed matters more than a list of files, which the diff already shows.
