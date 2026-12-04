@@ -2,3 +2,8 @@
 .app-header {
   border-bottom: 1px solid var(--mantine-color-default-border);
 }
+
+/* The header link of the page that is open (NavLink sets aria-current). */
+.app-header nav a[aria-current='page'] {
+  font-weight: 700;
+}

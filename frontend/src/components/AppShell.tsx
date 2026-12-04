@@ -1,6 +1,6 @@
-import { Button, Container, Group, Text, Title } from '@mantine/core'
+import { Anchor, Button, Container, Group, Text, Title } from '@mantine/core'
 import { useState } from 'react'
-import { Outlet } from 'react-router'
+import { NavLink, Outlet } from 'react-router'
 import { ApiError } from '../api/client'
 import { useAuth } from '../auth/context'
 
@@ -24,9 +24,19 @@ export function AppShell() {
   return (
     <>
       <Group component="header" justify="space-between" px="lg" py="sm" className="app-header">
-        <Title order={1} size="h3">
-          Salary Management
-        </Title>
+        <Group gap="lg">
+          <Title order={1} size="h3">
+            Salary Management
+          </Title>
+          <Group component="nav" gap="md" aria-label="Main">
+            <Anchor component={NavLink} to="/employees">
+              Employees
+            </Anchor>
+            <Anchor component={NavLink} to="/insights">
+              Insights
+            </Anchor>
+          </Group>
+        </Group>
         <Group gap="sm">
           {logoutError && (
             <Text c="red" size="sm" role="alert">

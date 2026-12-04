@@ -6,7 +6,7 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 
 **Live:** https://hrms.accruett.com
 
-> **Status:** M7 done: HR adds, views and edits employees, records salary changes, sees each employee's salary history and marks leavers. Insights arrive in M8. See [progress](#progress).
+> **Status:** M8 done: HR adds, views and edits employees, records salary changes, sees each employee's salary history, marks leavers and sees what a country pays. Cross-country comparison and cost arrive in M9. See [progress](#progress).
 
 ## Features
 
@@ -17,6 +17,7 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 - **Safe edits:** correcting the hire date moves the starting salary with it, and can't move past a later salary change. The country can only change to one with the same currency, because salary amounts are stored in the country's currency. The salary itself is not edited here; it changes through salary changes.
 - **Salary changes and history:** the employee page lists every salary change, newest first, and has a "Record salary change" form (new salary in the employee's currency, effective date). The latest effective date is the current salary, so a back-dated change joins the history without replacing a newer salary. The date must be between the hire date and today (the leaving date, for a leaver), and only one change per day; Rails' errors show under each field. History is append-only: past changes are not edited or deleted.
 - **Leavers:** an active employee's page has a "Mark as leaver" button that asks for the leaving date. The date must be between the hire date and today, and not before the latest salary change; Rails' errors show under the field. The employee is kept (never deleted): the status becomes "left" and the leaving date shows on their page, and the list's status filter finds them.
+- **Pay in a country (Insights):** pick a country and optionally a job title to see the headcount and the min, 25th percentile, median, average, 75th percentile and max of current salaries, for active employees, in local currency and in USD, with the rate and its date. Groups of fewer than 5 are flagged, so their figures are read with care. Figures are worked out in the database in exact decimals (never floats); the choice is in the URL, so a link shows the same figures.
 - **Demo data:** 10,000 realistic employees across 10 countries, 8 departments and 15 job titles, each with 1–3 salary changes. The seed is deterministic: the same data every time.
 - **Reference data:** countries, their currencies and fixed USD rates (ECB reference rates of 1 December 2026), departments and job titles live in database tables, so every employee points to a valid entry. See the [data model](docs/ARCHITECTURE.md).
 
@@ -158,6 +159,7 @@ Goal: list and insight requests under ~300 ms with 10,000 employees. Measured on
 | Sort by name / by salary in USD                 | ~10 ms / ~20 ms                           |
 | Search + filters + salary sort together         | ~16 ms                                    |
 | `GET /api/v1/reference_data`                    | ~7 ms                                     |
+| Pay in a country: SQL for the largest (2,793)   | ~1 ms (~0.4 ms narrowed to a job title)   |
 | Next page in the browser                        | ~110 ms, including rendering              |
 
 The list runs a fixed number of SQL queries per page, for every sort (specs check this). Status, salary, country, department and job title are indexed. The name/code search (`ILIKE '%…%'`) and the USD salary sort scan the 10,000 rows, which takes milliseconds; a trigram index is the next step if the table grows by orders of magnitude.
@@ -172,7 +174,7 @@ The list runs a fixed number of SQL queries per page, for every sort (specs chec
 - [x] M5 – Create and edit employee
 - [x] M6 – Salary changes and history
 - [x] M7 – Mark as leaver
-- [ ] M8 – Insights: pay in a country
+- [x] M8 – Insights: pay in a country
 - [ ] M9 – Insights: cross-country and cost
 - [ ] M10 – CSV export
 - [ ] M11 – Polish, docs, demo

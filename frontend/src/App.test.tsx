@@ -111,6 +111,23 @@ describe('App', () => {
       expect(await screen.findByText('Thomas Walker')).toBeInTheDocument()
     })
 
+    it('moves between the employee list and insights from the header', async () => {
+      const user = userEvent.setup()
+      stubApi({
+        'GET /api/v1/session': () => Response.json(hr),
+        'GET /api/v1/employees?page=1': employees,
+        'GET /api/v1/reference_data': referenceData(),
+      })
+      renderApp('/employees')
+
+      await user.click(await screen.findByRole('link', { name: 'Insights' }))
+      expect(await screen.findByRole('heading', { name: 'Pay in a country' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Insights' })).toHaveAttribute('aria-current', 'page')
+
+      await user.click(screen.getByRole('link', { name: 'Employees' }))
+      expect(await screen.findByText('Thomas Walker')).toBeInTheDocument()
+    })
+
     it('returns to the login page when the session ends while the app is open', async () => {
       stubApi({
         'GET /api/v1/session': () => Response.json(hr),

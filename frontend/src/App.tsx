@@ -5,6 +5,7 @@ import { AppShell } from './components/AppShell'
 import { EditEmployeePage } from './pages/EditEmployeePage'
 import { EmployeePage } from './pages/EmployeePage'
 import { EmployeesPage } from './pages/EmployeesPage'
+import { InsightsPage } from './pages/InsightsPage'
 import { LoginPage } from './pages/LoginPage'
 import { NewEmployeePage } from './pages/NewEmployeePage'
 
@@ -20,6 +21,7 @@ function App() {
             <Route path="employees/new" element={<NewEmployeePage />} />
             <Route path="employees/:id" element={<EmployeePage />} />
             <Route path="employees/:id/edit" element={<EditEmployeePage />} />
+            <Route path="insights" element={<InsightsPage />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

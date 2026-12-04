@@ -41,8 +41,8 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
 | M5  | Create and edit employee      | 1 h    | done   |
 | M6  | Salary changes and history    | 1 h    | done   |
 | M7  | Mark as leaver                | 0.5 h  | done   |
-| M8  | Insights: pay in a country    | 1 h    | next   |
-| M9  | Insights: cross-country, cost | 1 h    | todo   |
+| M8  | Insights: pay in a country    | 1 h    | done   |
+| M9  | Insights: cross-country, cost | 1 h    | next   |
 | M10 | CSV export                    | 0.5 h  | todo   |
 | M11 | Polish, docs, demo            | 1 h    | todo   |
 
@@ -241,13 +241,25 @@ Commits: `feat: mark employee as left` · `feat(ui): mark as leaver action`
 - **Code review fixes:** no `left_on` error the edit form can't show; the rejected date isn't left on the employee object; the page reloads when the employee already left elsewhere; the dialog can't be closed while a save runs.
 - **Not done (future work):** the employee page caches data under the URL's id but saves write under the numeric id, so `/employees/07` wouldn't update after a save (also in the edit and salary forms; for M11). "Today" is still the server's UTC date (see M3). An impossible date sent straight to the API reads "can't be blank", as in M6.
 
-### M8 – Insights: pay in a country
+### M8 – Insights: pay in a country ✅
 
 - `Insights::PayDistribution` (country, optional job title): headcount, min, P25, median, average, P75, max in local currency and USD; active employees only
 - Specs against small hand-built datasets with known answers (including an odd/even median and the single-employee case)
 - React: insights page with country and job title selectors and a stats card; small headcount flagged
 
 Commits: `feat: pay distribution insight` · `feat(api): insights endpoint` · `feat(ui): pay distribution view`
+
+**Result:** an "Insights" link in the header opens "Pay in a country". HR picks a country and optionally a job title (both kept in the URL) and sees the headcount, then min, 25th percentile, median, average, 75th percentile and max in local currency and USD, with the rate and its date. Groups of fewer than 5 are flagged; an empty group says so.
+
+**Deviations:**
+
+- **Two commits, not three:** the query and the endpoint went in one (`feat: pay distribution insight`), and the UI went in with the docs.
+- **Percentiles in exact decimals, not `percentile_cont`.** PostgreSQL's `percentile_cont` works in double precision, so it could round a half cent the wrong way. The query sorts the salaries into an array and interpolates the same way, in `numeric`. One raw SQL string (`find_by_sql`, bound params only), with a worked example in its comment. On the seed data it gives the same quartiles as `percentile_cont`.
+- **USD figures come from the exact values,** rounded to the cent once, after converting. Rounding the local figure first could make the USD one a cent off; a spec pins the case.
+- **It's a query object** (`app/queries/insights/`), as it only reads.
+- **The endpoint is `GET /api/v1/insights/pay_distribution?country_id=&job_title_id=`.** A missing or list-valued id is a 400, an unknown one a 404, and a blank job title means every job title. Rails decides `small_group` (under 5); React only shows it.
+- **No country is picked by default:** the page asks for one first.
+- **Not done:** a composite index on `(country_id, status, job_title_id)`; the query takes ~1 ms on the largest country (2,793 people), so M11 can decide. An id like `1abc` is read as `1`, as on every Rails endpoint.
 
 ### M9 – Insights: cross-country and cost
 

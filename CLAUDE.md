@@ -13,8 +13,8 @@ Read before starting work:
 
 ## Current status
 
-- **M1 (walking skeleton), M2 (authentication), M3 (employee list and seed), M4 (search, filter, sort), M5 (create and edit employee), M6 (salary changes and history) and M7 (mark as leaver) are done.** Live at https://hrms.accruett.com; CI is green.
-- **Next: M8 – Insights: pay in a country** (see `docs/plan.md`). Each milestone runs in a new session.
+- **M1 (walking skeleton), M2 (authentication), M3 (employee list and seed), M4 (search, filter, sort), M5 (create and edit employee), M6 (salary changes and history), M7 (mark as leaver) and M8 (insights: pay in a country) are done.** Live at https://hrms.accruett.com; CI is green.
+- **Next: M9 – Insights: cross-country and cost** (see `docs/plan.md`). Each milestone runs in a new session.
 
 ## Layout
 
@@ -68,6 +68,7 @@ Read before starting work:
 - **Data model:** reference data lives in tables with foreign keys, not config. Give every database rule a matching model validation (so bad input is a field error, never a 500), and back rules that must hold for bulk inserts with a database constraint. Uniqueness that ignores case uses a `lower(...)` index. Use the default foreign key (not `on_delete: :restrict`), so Rails raises `ActiveRecord::InvalidForeignKey`. The employee code is a generated column; don't write it.
 - **Money:** `decimal(12,2)` amounts, `decimal(20,10)` rates. The API sends amounts as two-decimal strings (`"54000.50"`); React formats them with `formatMoney` (`src/format.ts`) and never turns them into JS numbers. `filter_parameters` has `salary` (matching `current_salary`) and `amount`; silence SQL logging around bulk inserts of salaries.
 - **Queries:** plain Rails (`where(key: value)`, `order(:col)`, `joins`) or raw SQL strings with bound params (`where("full_name ILIKE :pattern", pattern:)`). No Arel node building (`arel_table`, `.matches`). `Arel.sql` only around a fixed string where Rails requires it (raw SQL in `order`), never with interpolation. List filtering and sorting goes through query objects in `app/queries/` (e.g. `Employees::Search`); controllers pass `params.permit(...)`.
+- **Insights:** read-only query objects in `app/queries/insights/` (e.g. `Insights::PayDistribution`), aggregated in one SQL query in exact `numeric` (no `percentile_cont`: it works in floats). Round to the cent only after converting to USD (`amount * usd_rate`). Endpoints live under `namespace :insights` (`GET /api/v1/insights/pay_distribution`); responses carry the headcount, `small_group` (decided by Rails), `usd_rate` and `rate_date`, and amounts as two-decimal strings (`null` when nobody matches). Read ids with `params.expect` so a list-valued id is a 400. The page is `/insights` (`src/pages/InsightsPage.tsx`, API module `src/api/insights.ts`, fixture `payDistribution()`).
 - **Reference data:** `GET /api/v1/reference_data` (`ReferenceDataSerializer`) returns countries (with currency), departments and job titles by name, for dropdowns; the frontend module is `src/api/referenceData.ts`.
 - **Lists:** controllers call `paginate(scope)` from `ApplicationController` (Pagy offset, 25 per page, `per_page` up to 100, `meta` with page details; an invalid `page` raises `InvalidPage` → 400). Eager-load what the serializer reads; request specs check the query count with `count_queries`. JSON shapes live in `app/serializers/` (plain Ruby, `as_json`). Single-employee responses use `EmployeeSerializer.new(employee, with_history: true)` (adds `salary_history`, newest first); the list doesn't.
 - **Checks before handing over:** backend `bundle exec rspec`, `bin/rubocop`, `bin/brakeman --no-pager --exit-on-warn`; frontend `npm test`, `npm run lint`, `npm run build`.

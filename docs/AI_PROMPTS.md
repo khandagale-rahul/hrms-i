@@ -335,3 +335,13 @@ How AI tools were used to build this app. Each entry records the prompt, what ca
 **My decision:** Fixed the first two with tests. Left the cache key for M11, since the fix touches three components outside this milestone.
 
 **Lesson:** "Rails returns the error, React shows it" holds only if the error lands on a field the form shows. Reviews are good at checking where each message ends up.
+
+### M8 – Exact percentiles, then a simpler query
+
+**Prompt:** "Let's start milestone m8, plan to do it in <=2 commits, limit code reviews to max 2. show me logic(code) in the plan itself." Later: "can we create single raw sql query in PayDistribution, with find_by_sql. I want to keep it simple", and "I still not understand what PayDistribution does."
+
+**AI output:** The plan showed the query code and pointed out that PostgreSQL's `percentile_cont` works in floats, which breaks the "money is decimal" rule, so it interpolated the percentiles itself in `numeric`. While writing the specs it found that rounding the local figure before converting to USD could make the USD figure a cent off, so it rounds once, after converting. Brakeman flagged the first version (SQL built with interpolation); it became a fixed SQL constant with bound params. Review round 1 found that `?country_id[]=1` gave a 500. When I asked, it explained the query with a worked example (10, 20, 30, 40 → median 25) and offered the simpler `percentile_cont` version, with its one-cent trade-off.
+
+**My decision:** Kept the exact version, asked for one raw SQL string with `find_by_sql`, and had the worked example added as a comment. Fixed the 500 (`params.expect`). Left the composite index for M11, as the query takes ~1 ms.
+
+**Lesson:** Correct code isn't enough if I can't explain it in an interview. Asking "explain it with an example" turned the SQL from clever into readable, and the example now sits next to the code and matches the specs.
