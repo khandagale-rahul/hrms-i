@@ -8,7 +8,26 @@ export class ApiError extends Error {
   }
 }
 
+// Session calls handle their own 401s ("not logged in", "wrong password").
+const SESSION_PATH = '/api/v1/session'
+
+let unauthorizedHandler: (() => void) | null = null
+
+// Each session gets a generation. A 401 only ends the session its request was sent in,
+// so a late 401 from before a new login (or a second 401 from the same session) is ignored.
+let sessionGeneration = 0
+
+/** Runs the handler whenever an API call returns 401 (the session has ended). Returns an unsubscribe function. */
+export function onUnauthorized(handler: () => void): () => void {
+  unauthorizedHandler = handler
+  return () => {
+    if (unauthorizedHandler === handler) unauthorizedHandler = null
+  }
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const generation = sessionGeneration
+  const isSessionCall = path.split('?')[0] === SESSION_PATH
   const headers: Record<string, string> = { Accept: 'application/json' }
   // Rails rejects state-changing requests that aren't JSON (CSRF defence).
   if (method !== 'GET') headers['Content-Type'] = 'application/json'
@@ -20,8 +39,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   })
 
   if (!response.ok) {
+    if (response.status === 401 && !isSessionCall && generation === sessionGeneration) {
+      sessionGeneration++
+      unauthorizedHandler?.()
+    }
     throw new ApiError(response.status, await errorMessage(response))
   }
+
+  // Logging in starts a new session.
+  if (isSessionCall && method === 'POST') sessionGeneration++
 
   if (response.status === 204) return undefined as T
 

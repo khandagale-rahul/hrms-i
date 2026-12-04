@@ -1,13 +1,23 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ApiError } from '../api/client'
+import { ApiError, onUnauthorized } from '../api/client'
 import * as session from '../api/session'
 import { AuthContext, type Auth } from './context'
 
 // Asks the API who is logged in once on load, then tracks login and logout.
+// Any later 401 means the session has ended: the user is cleared and RequireAuth sends them to login.
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
   const [user, setUser] = useState<session.CurrentUser | null>(null)
   const [loading, setLoading] = useState(true)
   const [sessionCheckFailed, setSessionCheckFailed] = useState(false)
+
+  const endSession = useCallback(() => {
+    setUser(null)
+    queryClient.clear()
+  }, [queryClient])
+
+  useEffect(() => onUnauthorized(endSession), [endSession])
 
   useEffect(() => {
     let cancelled = false
@@ -43,8 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 401: the session had already ended, so the user is logged out anyway.
       if (!isUnauthorized(error)) throw error
     }
-    setUser(null)
-  }, [])
+    endSession()
+  }, [endSession])
 
   const value = useMemo<Auth>(
     () => ({ user, loading, sessionCheckFailed, login, logout }),

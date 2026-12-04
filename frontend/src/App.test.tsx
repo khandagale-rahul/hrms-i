@@ -1,23 +1,22 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
 import App from './App'
-import { healthOk, stubApi, unauthorized } from './test/stubApi'
+import { buildEmployee, employeesPage } from './test/fixtures'
+import { renderWithProviders } from './test/render'
+import { stubApi, unauthorized } from './test/stubApi'
 
 const hr = { email_address: 'hr@example.com' }
 
+const employees = employeesPage([buildEmployee({ full_name: 'Thomas Walker' })])
+
 function renderApp(path = '/') {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
-  )
+  return renderWithProviders(<App />, { route: path })
 }
 
 async function fillInLogin(email: string, password: string) {
   const user = userEvent.setup()
-  await user.type(await screen.findByLabelText('Email'), email)
-  await user.type(screen.getByLabelText('Password'), password)
+  await user.type(await screen.findByLabelText(/^Email/), email)
+  await user.type(screen.getByLabelText(/^Password/), password)
   await user.click(screen.getByRole('button', { name: 'Log in' }))
 }
 
@@ -49,7 +48,7 @@ describe('App', () => {
       stubApi({
         'GET /api/v1/session': () => new Response(null, { status: 500 }),
         'POST /api/v1/session': () => Response.json(hr, { status: 201 }),
-        'GET /api/v1/health': healthOk,
+        'GET /api/v1/employees?page=1': employees,
       })
       renderApp('/login')
 
@@ -63,7 +62,7 @@ describe('App', () => {
       const fetchSpy = stubApi({
         'GET /api/v1/session': unauthorized,
         'POST /api/v1/session': () => Response.json(hr, { status: 201 }),
-        'GET /api/v1/health': healthOk,
+        'GET /api/v1/employees?page=1': employees,
       })
       renderApp('/')
 
@@ -96,23 +95,34 @@ describe('App', () => {
   })
 
   describe('when logged in', () => {
-    it('shows the app shell with the user and API status', async () => {
+    it('shows the app shell and the employee list', async () => {
       stubApi({
         'GET /api/v1/session': () => Response.json(hr),
-        'GET /api/v1/health': healthOk,
+        'GET /api/v1/employees?page=1': employees,
       })
 
       renderApp('/')
 
       expect(await screen.findByText('hr@example.com')).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Salary Management' })).toBeInTheDocument()
-      expect(await screen.findByText('API: ok')).toBeInTheDocument()
+      expect(await screen.findByText('Thomas Walker')).toBeInTheDocument()
+    })
+
+    it('returns to the login page when the session ends while the app is open', async () => {
+      stubApi({
+        'GET /api/v1/session': () => Response.json(hr),
+        'GET /api/v1/employees?page=1': unauthorized,
+      })
+
+      renderApp('/employees')
+
+      expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
     })
 
     it('redirects away from the login page', async () => {
       stubApi({
         'GET /api/v1/session': () => Response.json(hr),
-        'GET /api/v1/health': healthOk,
+        'GET /api/v1/employees?page=1': employees,
       })
 
       renderApp('/login')
@@ -123,7 +133,7 @@ describe('App', () => {
     it('logs out and returns to the login page', async () => {
       stubApi({
         'GET /api/v1/session': () => Response.json(hr),
-        'GET /api/v1/health': healthOk,
+        'GET /api/v1/employees?page=1': employees,
         'DELETE /api/v1/session': () => new Response(null, { status: 204 }),
       })
       renderApp('/')
@@ -136,7 +146,7 @@ describe('App', () => {
     it('returns to the login page when the session had already ended', async () => {
       stubApi({
         'GET /api/v1/session': () => Response.json(hr),
-        'GET /api/v1/health': healthOk,
+        'GET /api/v1/employees?page=1': employees,
         'DELETE /api/v1/session': unauthorized,
       })
       renderApp('/')
@@ -149,7 +159,7 @@ describe('App', () => {
     it('disables the logout button while logging out', async () => {
       stubApi({
         'GET /api/v1/session': () => Response.json(hr),
-        'GET /api/v1/health': healthOk,
+        'GET /api/v1/employees?page=1': employees,
         'DELETE /api/v1/session': () => new Promise<Response>(() => {}),
       })
       renderApp('/')
@@ -163,7 +173,7 @@ describe('App', () => {
     it('stays logged in and shows the server error when logout fails', async () => {
       stubApi({
         'GET /api/v1/session': () => Response.json(hr),
-        'GET /api/v1/health': healthOk,
+        'GET /api/v1/employees?page=1': employees,
         'DELETE /api/v1/session': () =>
           Response.json({ error: 'Something went wrong' }, { status: 500 }),
       })
@@ -173,17 +183,6 @@ describe('App', () => {
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong')
       expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
-    })
-
-    it('shows the API as unavailable when the health check fails', async () => {
-      stubApi({
-        'GET /api/v1/session': () => Response.json(hr),
-        'GET /api/v1/health': () => new Response(null, { status: 500 }),
-      })
-
-      renderApp('/')
-
-      expect(await screen.findByText('API: unavailable')).toBeInTheDocument()
     })
   })
 })

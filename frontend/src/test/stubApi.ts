@@ -14,5 +14,3 @@ export function stubApi(routes: Routes) {
 
 export const unauthorized = () =>
   Response.json({ error: 'Not logged in' }, { status: 401 })
-
-export const healthOk = () => Response.json({ status: 'ok' })

@@ -1,3 +1,4 @@
+import { Button, Container, Group, Text, Title } from '@mantine/core'
 import { useState } from 'react'
 import { Outlet } from 'react-router'
 import { ApiError } from '../api/client'
@@ -22,17 +23,25 @@ export function AppShell() {
 
   return (
     <>
-      <header className="app-header">
-        <h1>Salary Management</h1>
-        {logoutError && <span role="alert">{logoutError}</span>}
-        <span>{user?.email_address}</span>
-        <button type="button" onClick={handleLogout} disabled={loggingOut}>
-          Log out
-        </button>
-      </header>
-      <main>
+      <Group component="header" justify="space-between" px="lg" py="sm" className="app-header">
+        <Title order={1} size="h3">
+          Salary Management
+        </Title>
+        <Group gap="sm">
+          {logoutError && (
+            <Text c="red" size="sm" role="alert">
+              {logoutError}
+            </Text>
+          )}
+          <Text size="sm">{user?.email_address}</Text>
+          <Button variant="default" size="xs" onClick={handleLogout} loading={loggingOut}>
+            Log out
+          </Button>
+        </Group>
+      </Group>
+      <Container size="xl" py="lg" component="main">
         <Outlet />
-      </main>
+      </Container>
     </>
   )
 }

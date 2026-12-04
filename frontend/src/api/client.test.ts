@@ -1,4 +1,4 @@
-import { ApiError, deleteJson, getJson, postJson } from './client'
+import { ApiError, deleteJson, getJson, onUnauthorized, postJson } from './client'
 import { stubApi } from '../test/stubApi'
 
 describe('api client', () => {
@@ -66,5 +66,82 @@ describe('api client', () => {
       status: 500,
       message: 'Request failed with status 500',
     })
+  })
+})
+
+describe('onUnauthorized', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('calls the handler when an API call returns 401', async () => {
+    stubApi({ 'GET /api/v1/employees': () => Response.json({ error: 'Not logged in' }, { status: 401 }) })
+    const handler = vi.fn()
+    const unsubscribe = onUnauthorized(handler)
+
+    await expect(getJson('/api/v1/employees')).rejects.toMatchObject({ status: 401 })
+    expect(handler).toHaveBeenCalledOnce()
+    unsubscribe()
+  })
+
+  it('leaves session calls to the auth code', async () => {
+    stubApi({ 'GET /api/v1/session': () => Response.json({ error: 'Not logged in' }, { status: 401 }) })
+    const handler = vi.fn()
+    const unsubscribe = onUnauthorized(handler)
+
+    await expect(getJson('/api/v1/session')).rejects.toMatchObject({ status: 401 })
+    expect(handler).not.toHaveBeenCalled()
+    unsubscribe()
+  })
+
+  it('calls the handler for paths that only start like the session path', async () => {
+    stubApi({ 'GET /api/v1/sessions': () => Response.json({ error: 'Not logged in' }, { status: 401 }) })
+    const handler = vi.fn()
+    const unsubscribe = onUnauthorized(handler)
+
+    await expect(getJson('/api/v1/sessions')).rejects.toMatchObject({ status: 401 })
+    expect(handler).toHaveBeenCalledOnce()
+    unsubscribe()
+  })
+
+  it('ends the session once when several requests from it get 401', async () => {
+    stubApi({ 'GET /api/v1/employees': () => Response.json({ error: 'Not logged in' }, { status: 401 }) })
+    const handler = vi.fn()
+    const unsubscribe = onUnauthorized(handler)
+
+    await Promise.allSettled([getJson('/api/v1/employees'), getJson('/api/v1/employees')])
+    expect(handler).toHaveBeenCalledOnce()
+
+    // A request sent after that belongs to a new session and is handled again.
+    await expect(getJson('/api/v1/employees')).rejects.toMatchObject({ status: 401 })
+    expect(handler).toHaveBeenCalledTimes(2)
+    unsubscribe()
+  })
+
+  it('ignores a late 401 from a request sent before logging in again', async () => {
+    let releaseLateResponse: (response: Response) => void = () => {}
+    stubApi({
+      'GET /api/v1/employees?page=2': () => new Promise<Response>((resolve) => (releaseLateResponse = resolve)),
+      'POST /api/v1/session': () => Response.json({ email_address: 'hr@example.com' }, { status: 201 }),
+    })
+    const handler = vi.fn()
+    const unsubscribe = onUnauthorized(handler)
+
+    const late = getJson('/api/v1/employees?page=2')
+    await postJson('/api/v1/session', { email_address: 'hr@example.com', password: 'x' })
+    releaseLateResponse(Response.json({ error: 'Not logged in' }, { status: 401 }))
+
+    await expect(late).rejects.toMatchObject({ status: 401 })
+    expect(handler).not.toHaveBeenCalled()
+    unsubscribe()
+  })
+
+  it('stops calling the handler after unsubscribing', async () => {
+    stubApi({ 'GET /api/v1/employees': () => Response.json({ error: 'Not logged in' }, { status: 401 }) })
+    const handler = vi.fn()
+    onUnauthorized(handler)()
+
+    await expect(getJson('/api/v1/employees')).rejects.toMatchObject({ status: 401 })
+    expect(handler).not.toHaveBeenCalled()
   })
 })
