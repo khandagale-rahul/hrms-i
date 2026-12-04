@@ -9,7 +9,7 @@ Rails.application.routes.draw do
     namespace :v1 do
       get "health", to: "health#show"
       resource :session, only: %i[show create destroy]
-      resources :employees, only: :index
+      resources :employees, only: %i[index show create update]
       resource :reference_data, only: :show
     end
   end

@@ -14,6 +14,14 @@ class ApplicationController < ActionController::API
     render json: { error: "Page must be a positive whole number" }, status: :bad_request
   end
 
+  rescue_from ActionController::ParameterMissing do |error|
+    render json: { error: "Request is missing #{error.param}" }, status: :bad_request
+  end
+
+  rescue_from ActiveRecord::RecordNotFound do |error|
+    render json: { error: "#{error.model&.underscore&.humanize || "Record"} not found" }, status: :not_found
+  end
+
   private
     def require_json_request
       return if request.media_type == Mime[:json].to_s

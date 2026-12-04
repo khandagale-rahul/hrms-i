@@ -22,6 +22,15 @@ RSpec.describe Employee, type: :model do
     expect(employee.errors).to include(:full_name, :email, :country, :department, :job_title, :hire_date, :current_salary)
   end
 
+  it "gives a blank field only the blank error", :aggregate_failures do
+    employee = described_class.new(email: "", hire_date: nil, current_salary: nil)
+    employee.valid?
+
+    expect(employee.errors[:email]).to eq([ "can't be blank" ])
+    expect(employee.errors[:hire_date]).to eq([ "can't be blank" ])
+    expect(employee.errors[:current_salary]).to eq([ "can't be blank" ])
+  end
+
   it "normalises the email" do
     expect(described_class.new(email: "  Ana@Example.COM ").email).to eq("ana@example.com")
   end
@@ -36,8 +45,11 @@ RSpec.describe Employee, type: :model do
     expect(build(:employee, email: "ANA@example.com")).not_to be_valid
   end
 
-  it "rejects a hire date in the future" do
-    expect(build(:employee, hire_date: Date.tomorrow)).not_to be_valid
+  it "rejects a hire date in the future", :aggregate_failures do
+    employee = build(:employee, hire_date: Date.tomorrow)
+
+    expect(employee).not_to be_valid
+    expect(employee.errors[:hire_date]).to eq([ "can't be in the future" ])
   end
 
   it "accepts a hire date of today" do

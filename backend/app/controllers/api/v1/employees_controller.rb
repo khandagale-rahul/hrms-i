@@ -1,16 +1,41 @@
 module Api
   module V1
     class EmployeesController < ApplicationController
+      # Salary changes and leaving have their own flows: the salary is only set on create.
+      DETAILS = %i[full_name email country_id department_id job_title_id hire_date].freeze
+
       def index
         scope = Employees::Search.new(search_params, scope: Employee.includes(:job_title, :department, country: :currency)).call
         employees, meta = paginate(scope)
         render json: { employees: employees.map { EmployeeSerializer.new(it).as_json }, meta: }
       end
 
+      def show
+        render json: EmployeeSerializer.new(Employee.includes(:job_title, :department, country: :currency).find(params[:id]))
+      end
+
+      def create
+        creation = Employees::Create.new(params.expect(employee: [ *DETAILS, :current_salary ]))
+        render_result(creation.call, creation.employee, status: :created)
+      end
+
+      def update
+        update = Employees::Update.new(Employee.find(params[:id]), params.expect(employee: DETAILS))
+        render_result(update.call, update.employee, status: :ok)
+      end
+
       private
         # permit keeps only plain values, so a list or object in the query string is dropped.
         def search_params
           params.permit(:q, :country_id, :department_id, :job_title_id, :status, :sort, :direction)
+        end
+
+        def render_result(saved, employee, status:)
+          if saved
+            render json: EmployeeSerializer.new(employee), status:
+          else
+            render json: ValidationErrorsSerializer.new(employee), status: :unprocessable_content
+          end
         end
     end
   end

@@ -74,8 +74,11 @@ RSpec.describe "Employees API", type: :request do
           "full_name" => employee.full_name,
           "email" => employee.email,
           "job_title" => employee.job_title.name,
+          "job_title_id" => employee.job_title_id,
           "department" => employee.department.name,
+          "department_id" => employee.department_id,
           "country" => { "code" => employee.country.code, "name" => employee.country.name },
+          "country_id" => employee.country_id,
           "currency" => employee.currency.code,
           "current_salary" => "54000.50",
           "status" => "left",
@@ -145,6 +148,181 @@ RSpec.describe "Employees API", type: :request do
       many = count_queries { get "/api/v1/employees", params: { sort: "salary" } }
 
       expect(many).to eq(few)
+    end
+  end
+
+  describe "GET /api/v1/employees/:id" do
+    it "requires a login" do
+      get "/api/v1/employees/#{create(:employee).id}"
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    context "when logged in" do
+      before { log_in }
+
+      it "returns the employee", :aggregate_failures do
+        employee = create(:employee)
+
+        get "/api/v1/employees/#{employee.id}"
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to include("id" => employee.id, "employee_code" => employee.employee_code, "country_id" => employee.country_id)
+      end
+
+      it "returns 404 for an unknown employee", :aggregate_failures do
+        %w[0 abc].each do |id|
+          get "/api/v1/employees/#{id}"
+
+          expect(response).to have_http_status(:not_found)
+          expect(response.parsed_body).to eq("error" => "Employee not found")
+        end
+      end
+    end
+  end
+
+  describe "POST /api/v1/employees" do
+    let(:country) { create(:country) }
+    let(:details) do
+      {
+        full_name: "Ana Lima",
+        email: "ana@example.com",
+        country_id: country.id,
+        department_id: create(:department).id,
+        job_title_id: create(:job_title).id,
+        hire_date: "2024-03-01",
+        current_salary: "54000.50"
+      }
+    end
+
+    it "requires a login", :aggregate_failures do
+      expect { post "/api/v1/employees", params: { employee: details }, as: :json }.not_to change(Employee, :count)
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    context "when logged in" do
+      before { log_in }
+
+      it "creates the employee with a generated code", :aggregate_failures do
+        post "/api/v1/employees", params: { employee: details }, as: :json
+
+        expect(response).to have_http_status(:created)
+        expect(response.parsed_body).to include("id" => Employee.last.id, "employee_code" => Employee.last.employee_code)
+      end
+
+      it "returns the new employee, active, with the salary as a string" do
+        post "/api/v1/employees", params: { employee: details }, as: :json
+
+        expect(response.parsed_body).to include(
+          "full_name" => "Ana Lima", "current_salary" => "54000.50", "currency" => country.currency.code, "status" => "active"
+        )
+      end
+
+      it "records the salary as the first salary change" do
+        post "/api/v1/employees", params: { employee: details }, as: :json
+
+        expect(Employee.last.salary_changes.pluck(:amount, :effective_on)).to eq([ [ BigDecimal("54000.50"), Date.new(2024, 3, 1) ] ])
+      end
+
+      it "ignores a status, leaving date or code sent with the details", :aggregate_failures do
+        post "/api/v1/employees", params: { employee: details.merge(status: "left", left_on: "2025-01-01", employee_code: "X") }, as: :json
+
+        expect(response).to have_http_status(:created)
+        expect(Employee.last).to have_attributes(status: "active", left_on: nil)
+      end
+
+      it "returns each field's errors under the field's name", :aggregate_failures do
+        post "/api/v1/employees", params: { employee: { full_name: "" } }, as: :json
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body["errors"]).to eq(
+          %w[full_name email hire_date current_salary].index_with { [ "can't be blank" ] }.merge(%w[country_id department_id job_title_id].index_with { [ "must exist" ] })
+        )
+      end
+
+      it "rejects a taken email, a future hire date and a salary that isn't positive", :aggregate_failures do
+        create(:employee, email: "ana@example.com")
+        post "/api/v1/employees", params: { employee: details.merge(email: "ANA@example.com", hire_date: Date.tomorrow.iso8601, current_salary: "0") }, as: :json
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body["errors"]).to eq("email" => [ "has already been taken" ], "hire_date" => [ "can't be in the future" ], "current_salary" => [ "must be greater than 0" ])
+      end
+
+      it "rejects an unknown country" do
+        post "/api/v1/employees", params: { employee: details.merge(country_id: 0) }, as: :json
+
+        expect(response.parsed_body["errors"]).to eq("country_id" => [ "must exist" ])
+      end
+
+      it "returns 400 without the employee's details", :aggregate_failures do
+        [ {}, { employee: "Ana" } ].each do |params|
+          post("/api/v1/employees", params:, as: :json)
+
+          expect(response).to have_http_status(:bad_request)
+          expect(response.parsed_body).to eq("error" => "Request is missing employee")
+        end
+      end
+    end
+  end
+
+  describe "PATCH /api/v1/employees/:id" do
+    let(:employee) { create(:employee, full_name: "Ana Lima", hire_date: Date.new(2024, 3, 1), current_salary: "50000.00") }
+
+    it "requires a login", :aggregate_failures do
+      patch "/api/v1/employees/#{employee.id}", params: { employee: { full_name: "Ana Souza" } }, as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(employee.reload.full_name).to eq("Ana Lima")
+    end
+
+    context "when logged in" do
+      before { log_in }
+
+      it "updates the details and returns the employee", :aggregate_failures do
+        job_title = create(:job_title)
+
+        patch "/api/v1/employees/#{employee.id}", params: { employee: { full_name: "Ana Souza", job_title_id: job_title.id } }, as: :json
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to include("full_name" => "Ana Souza", "job_title" => job_title.name, "job_title_id" => job_title.id)
+      end
+
+      it "moves the starting salary with a corrected hire date" do
+        starting_salary = create(:salary_change, employee:, effective_on: employee.hire_date)
+
+        patch "/api/v1/employees/#{employee.id}", params: { employee: { hire_date: "2024-03-10" } }, as: :json
+
+        expect(starting_salary.reload.effective_on).to eq(Date.new(2024, 3, 10))
+      end
+
+      it "ignores the salary, status and leaving date", :aggregate_failures do
+        patch "/api/v1/employees/#{employee.id}", params: { employee: { full_name: "Ana Souza", current_salary: "99000", status: "left", left_on: "2025-01-01" } }, as: :json
+
+        expect(response).to have_http_status(:ok)
+        expect(employee.reload).to have_attributes(current_salary: BigDecimal("50000"), status: "active", left_on: nil)
+      end
+
+      it "returns the errors and keeps the employee unchanged", :aggregate_failures do
+        patch "/api/v1/employees/#{employee.id}", params: { employee: { full_name: "", department_id: 0 } }, as: :json
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body["errors"]).to eq("full_name" => [ "can't be blank" ], "department_id" => [ "must exist" ])
+        expect(employee.reload.full_name).to eq("Ana Lima")
+      end
+
+      it "rejects a country with a different currency", :aggregate_failures do
+        patch "/api/v1/employees/#{employee.id}", params: { employee: { country_id: create(:country).id } }, as: :json
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body["errors"]).to eq("country_id" => [ "can't change to a country with a different currency" ])
+      end
+
+      it "returns 404 for an unknown employee", :aggregate_failures do
+        patch "/api/v1/employees/0", params: { employee: { full_name: "Ana Souza" } }, as: :json
+
+        expect(response).to have_http_status(:not_found)
+        expect(response.parsed_body).to eq("error" => "Employee not found")
+      end
     end
   end
 end
