@@ -31,20 +31,20 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
 
 ## Milestones
 
-| #   | Milestone                    | Budget |
-| --- | ---------------------------- | ------ |
-| M0  | Requirements and plan        | done   |
-| M1  | Walking skeleton             | done   |
-| M2  | Authentication               | done   |
-| M3  | Employee list and seed       | done   |
-| M4  | Search, filter, sort         | 1 h    |
-| M5  | Create and edit employee     | 1 h    |
-| M6  | Salary changes and history   | 1 h    |
-| M7  | Mark as leaver               | 0.5 h  |
-| M8  | Insights: pay in a country   | 1 h    |
-| M9  | Insights: cross-country, cost| 1 h    |
-| M10 | CSV export                   | 0.5 h  |
-| M11 | Polish, docs, demo           | 1 h    |
+| #   | Milestone                     | Budget | Status |
+| --- | ----------------------------- | ------ | ------ |
+| M0  | Requirements and plan         | –      | done   |
+| M1  | Walking skeleton              | 1.5 h  | done   |
+| M2  | Authentication                | 0.5 h  | done   |
+| M3  | Employee list and seed        | 1.5 h  | done   |
+| M4  | Search, filter, sort          | 1 h    | done   |
+| M5  | Create and edit employee      | 1 h    | next   |
+| M6  | Salary changes and history    | 1 h    | todo   |
+| M7  | Mark as leaver                | 0.5 h  | todo   |
+| M8  | Insights: pay in a country    | 1 h    | todo   |
+| M9  | Insights: cross-country, cost | 1 h    | todo   |
+| M10 | CSV export                    | 0.5 h  | todo   |
+| M11 | Polish, docs, demo            | 1 h    | todo   |
 
 Total ≈ 10.5 h. If time runs short, cut in this order: M10 → M9 cost-by-department → M7 (and move each cut item into "left out" in REQUIREMENTS.md).
 
