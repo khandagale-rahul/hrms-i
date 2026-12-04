@@ -366,3 +366,13 @@ How AI tools were used to build this app. Each entry records the prompt, what ca
 
 **Lesson:** Asking for a plan before the change made the costs of streaming visible before any code was written. At this scale they outweighed the gain, so the right outcome was a written trade-off, not code.
 
+
+### M11 – A simpler rule than the clever one, and input limits with a hint
+
+**Prompt:** "Let start milestone m11, plan to do it in <=2 commits, limit code reviews to max 2." On the plan: "set kolkata time zone in application.rb. don't allow future date in date selection fields where applicable, for salary or number input fields only allow decimal(numeric) input."
+
+**AI output:** Before planning, it checked the M11 items against the code: the `/employees/07` cache key was already fixed and every page already had empty and error states, so it proposed a render error boundary, date picker limits, and "today anywhere on Earth" (UTC+14) for the date rules, with no new index (every request takes 1–20 ms). After my change it set the Kolkata zone and wrote specs at the UTC/IST edge first (01:30 IST is still yesterday in UTC). It also checked that no database constraint used `CURRENT_DATE`, which would have kept the old UTC date. Review round 1 found that the first salary filter dropped a typed comma silently, so `54000,50` became `5400050`, a salary 100 times too large, and that the error boundary didn't clear when only the query string changed. Round 2 found that a Rails error hid the new hint, and that `today()` relied on how `en-CA` happens to format dates.
+
+**My decision:** Kolkata over UTC+14: one HR Manager in India is the plain answer, and a setting is easier to explain than "the earliest time zone". Kept the input limits, with a hint under the field whenever a keystroke or paste is refused, and without stripping commas (a comma can be a thousands or a decimal separator). The `CLAUDE.md` rule "Rails is the only validator" now reads: React may limit input, Rails validates everything. Left the nits (a form open past midnight, a trailing point, a decimal-comma keyboard) in `plan.md`.
+
+**Lesson:** Blocking bad input is not the same as handling it. A filter that silently drops a character can turn a typo into a wrong salary, which is worse than the error it was meant to prevent. Input limits need to say what they refused.

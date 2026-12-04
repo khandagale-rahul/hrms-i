@@ -1,6 +1,6 @@
 # Architecture
 
-How the app is laid out and what the data looks like. Scope is in [REQUIREMENTS.md](REQUIREMENTS.md); milestones are in [plan.md](plan.md).
+How the app is laid out: the [data model](#data-model), the [request flow](#request-flow) and the [deployment](#deployment). Scope is in [REQUIREMENTS.md](REQUIREMENTS.md); milestones are in [plan.md](plan.md).
 
 ## Data model
 
@@ -94,3 +94,44 @@ Every foreign key on the domain tables (reference data, employees, salary change
 - **Departments and job titles are independent and global.** A title like "Manager" exists in many departments; the employee links to both.
 - **Money is decimal, never float.** decimal(12,2) holds yearly salaries in JPY or INR; rates use decimal(20,10) because 1 JPY is about 0.0063 USD.
 - **Ready for more users without building it.** `users` and `employees` are not linked. Employee login later adds a nullable `users.employee_id` and a role; no table changes shape.
+
+## Request flow
+
+One origin serves both the React app and the API, so the session cookie never crosses domains and there is no CORS.
+
+```mermaid
+flowchart LR
+    browser["Browser<br/>React app"] -->|HTTPS| proxy["kamal-proxy<br/>TLS (Let's Encrypt)"]
+    proxy --> thruster["Thruster<br/>compression, caching"]
+    thruster --> rails["Rails API"]
+    rails -->|"/assets/*"| public[("public/<br/>React build")]
+    rails -->|"/api/v1/*"| api["Api::V1 controllers"]
+    rails -->|"other HTML paths"| frontend["FrontendController<br/>index.html"]
+    api --> poros["Query objects and services<br/>app/queries, app/services"]
+    poros --> db[("PostgreSQL 17")]
+```
+
+- **Pages:** the React build's files are served from `public/`. Any other HTML request outside `/api` gets `index.html` from `FrontendController`; React Router then shows the page. Deep links and refreshes work.
+- **API calls:** React calls `/api/v1/...` through `src/api/client.ts` with the session cookie. `ApplicationController` checks the session (401 if missing) and refuses writes that are not JSON (415), which is the CSRF defence.
+- **Inside Rails:** controllers stay thin. Lists and insights go through query objects (`Employees::Search`, `Insights::*`), writes that touch more than one row go through services (`Employees::Create`, `SalaryChanges::Record`, `Employees::MarkAsLeft`), and serializers in `app/serializers/` shape the JSON and the CSV.
+- **Errors:** validation errors come back as `422 { errors: { field: [...] } }` and React shows them under each field. Other errors come back as `{ error: "..." }` and React shows them as is.
+- **"Today":** date rules use `Date.current` in the app time zone, `Asia/Kolkata` (`config.time_zone`), where the HR Manager works. The date pickers use the same zone (`src/inputRules.ts`) for their upper limit. React may limit what can be picked or typed, but Rails validates everything.
+
+## Deployment
+
+```mermaid
+flowchart LR
+    dev["Developer machine<br/>bin/kamal deploy"] -->|"build image (Node stage + Rails stage),<br/>push over SSH"| ec2
+    subgraph ec2["AWS EC2 (Ubuntu, Docker)"]
+        proxy["kamal-proxy<br/>:80 / :443"] --> app["hrms app container<br/>Thruster + Rails + React build"]
+        app --> db[("hrms-db accessory<br/>PostgreSQL 17, data volume")]
+    end
+    users["HR Manager"] -->|"HTTPS, own domain"| proxy
+    ci["GitHub Actions<br/>lint, security scan, tests"] -.->|"green before deploy"| dev
+```
+
+- **One image:** the root `Dockerfile` builds `frontend/` in a Node stage and copies the output into the Rails image's `public/`. Kamal builds it locally and sends it through its local registry over SSH, so no Docker Hub account is needed.
+- **Zero-downtime deploys:** kamal-proxy starts the new container, waits for `/up` to pass, then switches traffic over. It also gets and renews the Let's Encrypt certificate.
+- **Database:** PostgreSQL runs as a Kamal accessory on the same instance, with its data on a host volume. Each boot runs `db:prepare`: migrations always, seeds only when it creates the database.
+- **Secrets:** the server IP, domain, database password and HR Manager login come from `backend/.env` (gitignored) and `.kamal/secrets`; nothing secret is committed.
+- **Production next steps (not built):** managed PostgreSQL (RDS) or scheduled `pg_dump` backups to S3, a second app host behind a load balancer, and error tracking.

@@ -4,9 +4,9 @@
 
 A web app for ACME's HR Manager to manage salary data for 10,000 employees across several countries and to answer "how does the organisation pay its people?", replacing a set of Excel sheets.
 
-**Live:** https://hrms.accruett.com
+**Live:** https://hrms.accruett.com · **Demo video:** _link to be added_
 
-> **Status:** M10 done: HR adds, views and edits employees, records salary changes, sees each employee's salary history, marks leavers, sees what a country pays, compares pay across countries in USD, sees the salary cost by country and department, and exports the list as CSV. M11 (polish and demo) is next. See [progress](#progress).
+> **Status:** v1 complete (M0–M11). HR adds, views and edits employees, records salary changes, sees each employee's salary history, marks leavers, sees what a country pays, compares pay across countries in USD, sees the salary cost by country and department, and exports the list as CSV. See [progress](#progress).
 
 ## Features
 
@@ -21,6 +21,8 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 - **Compare countries (Insights):** the same figures for every country side by side in USD, optionally for one job title, highest median first, each with its rate. Countries with nobody active in the group are left out; small groups are flagged.
 - **Cost (Insights):** headcount and annual salary cost of active employees by country (local currency and USD) and by department (USD), with the total. Each salary converts at its country's rate; totals are summed exactly and rounded to the cent once, so a column of rounded rows can differ from the total by a few cents (the page says so).
 - **CSV export:** an "Export CSV" button on the employee list downloads every employee matching the current search, filters and sort (all pages, not just the one shown) as `employees-YYYY-MM-DD.csv`. It has the code, name, email, country, department, job title, currency, salary (two decimals, local currency), status, hire date and leaving date. The file starts with a UTF-8 byte order mark so Excel shows accented names correctly, and text starting with `=`, `+`, `-`, `@`, tab or carriage return gets a leading apostrophe so a spreadsheet can't run it as a formula.
+- **Dates and amounts:** "today" is the HR Manager's date in India (`Asia/Kolkata`), so a hire entered early in the morning isn't refused as "in the future". Date pickers stop at today, and salary fields take only a decimal amount (digits and one point, up to 2 decimals); anything else typed or pasted is refused with a hint under the field. Rails still validates everything.
+- **Errors:** every list, page and insight shows a loading sign, an empty state and Rails' error message. If a page fails to render, it shows "Something went wrong on this page" with a Reload button instead of a blank screen, and the header stays usable.
 - **Demo data:** 10,000 realistic employees across 10 countries, 8 departments and 15 job titles, each with 1–3 salary changes. The seed is deterministic: the same data every time.
 - **Reference data:** countries, their currencies and fixed USD rates (ECB reference rates of 1 December 2026), departments and job titles live in database tables, so every employee points to a valid entry. See the [data model](docs/ARCHITECTURE.md).
 
@@ -31,7 +33,7 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 | [Requirements](docs/REQUIREMENTS.md)        | Goal, scope, assumptions, what is deliberately left out and why        |
 | [Clarification Q&A](docs/QnA.md)            | Questions asked to the hiring team and their answers                   |
 | [Delivery plan](docs/plan.md)               | Milestones, architecture at a glance, definition of done, cut lines    |
-| [Architecture](docs/ARCHITECTURE.md)        | Data model diagram, table constraints and the decisions behind them    |
+| [Architecture](docs/ARCHITECTURE.md)        | Data model, request flow and deployment diagrams, and the decisions behind them |
 | [AI prompt log](docs/AI_PROMPTS.md)         | How AI was used: prompts, decisions, and how prompting improved        |
 
 ## Stack
@@ -43,12 +45,43 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 - **CI:** GitHub Actions: a backend job (RuboCop, Brakeman, bundler-audit, RSpec) and a frontend job (ESLint, Vitest, build)
 - **Hosting:** an AWS EC2 instance on our own domain, deployed with Kamal (Docker). HTTPS comes from kamal-proxy with Let's Encrypt, and PostgreSQL runs on the same instance as a Kamal accessory.
 
+## Architecture
+
+```text
+Browser (React) ──HTTPS──▶ kamal-proxy ──▶ Thruster ──▶ Rails 8
+                                                         ├─ public/ (React build) and index.html for app pages
+                                                         └─ /api/v1 ─▶ thin controllers ─▶ query objects / services ─▶ PostgreSQL
+```
+
+- **Rails owns the rules:** validation, aggregation, CSV. Logic lives in plain Ruby objects: query objects for lists and insights (`Employees::Search`, `Insights::*`) and services for writes that touch more than one row (`Employees::Create`, `SalaryChanges::Record`, `Employees::MarkAsLeft`). Controllers stay thin.
+- **React displays:** it shows data and the errors Rails returns, and keeps list and insight state in the URL. It only limits what can be picked or typed (date pickers, amount fields); Rails still validates everything.
+- **Money is exact:** `decimal` in the database, two-decimal strings in JSON, insights aggregated in SQL in `numeric`, never floats.
+
+Diagrams of the data model, request flow and deployment are in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## How this is built
 
 - **Requirements first**, with clarifying questions answered before any code was written.
 - **Walking skeleton, then vertical slices:** each milestone delivers one feature end to end (database → API → UI).
 - **TDD** with small, incremental commits. The commit history shows how the app grew.
-- **AI-assisted** (Claude Code), with every key prompt and decision logged.
+- **AI-assisted** (Claude Code), with every key prompt and decision logged in the [AI prompt log](docs/AI_PROMPTS.md): what I asked, what the AI proposed, what I accepted or changed, and the lesson. Every change went through a plan I approved, tests first, and up to two rounds of AI code review before I committed it.
+
+## Trade-offs and future work
+
+What v1 chose, and what comes next. Scope left out on purpose (CSV import, more roles, live rates, ...) is in [REQUIREMENTS.md](docs/REQUIREMENTS.md#5-deliberately-left-out-and-why); the reasons for each choice are in the milestone notes in [plan.md](docs/plan.md).
+
+| Choice in v1 | Why | Next step |
+| --- | --- | --- |
+| `current_salary` copied onto the employee | Lists filter and sort without joining the history | Already kept in step by services under a row lock |
+| One fixed USD rate per currency | Same data always gives the same numbers | An `exchange_rates` table by date: one migration |
+| Percentiles worked out in `numeric`, not `percentile_cont` | `percentile_cont` uses floats and can be a cent off | – |
+| CSV built in memory, not streamed | 1.2 MB in ~0.5 s; streaming breaks the list's sort and hides late errors | A background job that writes the file, for much larger exports |
+| "Today" is Kolkata's date | One HR Manager, working in India | The user's own time zone, once there are users in several |
+| No extra indexes | Every request takes 1–20 ms on 10,000 employees | A trigram index for search if the table grows by orders of magnitude |
+| PostgreSQL on the app instance | Simple and cheap for a demo | RDS or scheduled `pg_dump` backups to S3 |
+| Sessions don't expire on the server | One user, logout ends the session | Session expiry and password reset, with more users |
+| Job titles aren't linked to departments | Only the seed pairs them | A department on each job title, to narrow the dropdown |
+| Past salary changes can't be edited | History stays a trustworthy record | Corrections with an audit trail of who changed what |
 
 ## Local setup
 
@@ -169,7 +202,7 @@ Goal: list and insight requests under ~300 ms with 10,000 employees. Measured on
 
 The CSV export is a file download rather than a page request, so it sits outside the ~300 ms goal; it is built in memory and not streamed (see the [M10 notes](docs/plan.md#m10--csv-export-)).
 
-The list runs a fixed number of SQL queries per page, for every sort (specs check this). Status, salary, country, department and job title are indexed. The name/code search (`ILIKE '%…%'`) and the USD salary sort scan the 10,000 rows, which takes milliseconds; a trigram index is the next step if the table grows by orders of magnitude.
+The list runs a fixed number of SQL queries per page, for every sort (specs check this). Status, salary, country, department and job title are indexed. The name/code search (`ILIKE '%…%'`) and the USD salary sort scan the 10,000 rows, which takes milliseconds; a trigram index is the next step if the table grows by orders of magnitude. The final check (M11) added no index: a composite `(country_id, status, job_title_id)` index would save under a millisecond on the insights.
 
 ## Progress
 
@@ -184,6 +217,4 @@ The list runs a fixed number of SQL queries per page, for every sort (specs chec
 - [x] M8 – Insights: pay in a country
 - [x] M9 – Insights: cross-country and cost
 - [x] M10 – CSV export
-- [ ] M11 – Polish, docs, demo
-
-Features, setup notes and a demo video are added as each milestone lands.
+- [x] M11 – Polish, docs, demo

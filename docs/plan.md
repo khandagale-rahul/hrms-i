@@ -25,7 +25,7 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
   - `salary_changes`: `employee_id`, `amount` (decimal 12,2), `effective_on` (unique per employee)
   - `current_salary` is a denormalised copy of the latest salary change, kept in step inside one transaction, so the list can filter and sort without joining `salary_changes` (the salary sort joins the small currency table to compare in USD, see M4).
   - The rate belongs to the currency; USD figures are `amount * usd_rate`, computed when read.
-- **Logic lives in POROs:** `Insights::*` query objects (SQL aggregation, `percentile_cont`), `SalaryChanges::Record`, `Employees::MarkAsLeft`, `EmployeeCsv`. Controllers stay thin.
+- **Logic lives in POROs:** `Insights::*` query objects (SQL aggregation in exact `numeric`; see M8), `SalaryChanges::Record`, `Employees::MarkAsLeft`, `EmployeeCsv`. Controllers stay thin.
 - **Frontend:** React + TypeScript + Vite, TanStack Query, React Router, Mantine. Four screens: login, employee list, employee detail/edit, insights.
 - **Testing:** RSpec (models, services, request specs) and Vitest + Testing Library.
 
@@ -44,7 +44,7 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
 | M8  | Insights: pay in a country    | 1 h    | done   |
 | M9  | Insights: cross-country, cost | 1 h    | done   |
 | M10 | CSV export                    | 0.5 h  | done   |
-| M11 | Polish, docs, demo            | 1 h    | next   |
+| M11 | Polish, docs, demo            | 1 h    | done   |
 
 Total ≈ 10.5 h. If time runs short, cut in this order: M10 → M9 cost-by-department → M7 (and move each cut item into "left out" in REQUIREMENTS.md).
 
@@ -304,7 +304,7 @@ Commits: `feat: employee CSV export` · `feat(ui): export button`
   - kamal-proxy and Thruster may buffer the response anyway.
   - If headcount grows by an order of magnitude, the next step is a background job that writes the file and offers a download link, rather than streaming inside the request.
 
-### M11 – Polish, docs, demo
+### M11 – Polish, docs, demo ✅
 
 - Check timings against the ~300 ms goal and add any missing index (salary params are already filtered from logs since M3)
 - Empty and error states in the UI
@@ -314,6 +314,18 @@ Commits: `feat: employee CSV export` · `feat(ui): export button`
 - Record the demo video and link it in the README
 
 Commits: `perf: ...` · `chore: ui empty and error states` · `docs: architecture and trade-offs` · `docs: demo link`
+
+**Result:** date rules use Kolkata's date, the date pickers stop at today, salary fields take only decimal amounts, and a page that fails to render shows a message with a Reload button. `ARCHITECTURE.md` has the request flow and deployment diagrams, and the README has a final pass with trade-offs and future work.
+
+**Deviations:**
+
+- **Two commits:** `fix: kolkata time zone, input limits and page error boundary` and `docs: architecture, trade-offs and final readme`. No `perf` commit (see indexes below).
+- **"Today" is Kolkata's date** (`config.time_zone = "Asia/Kolkata"`), where the HR Manager works, instead of the server's UTC date. Before, a hire entered before 05:30 IST on the day was refused as "in the future". Considered "today anywhere on Earth" (UTC+14), which needs no setting but lets a date through up to a day early; the HR Manager's zone is the plain answer for one user. No database constraint uses `CURRENT_DATE`, and the API sends no timestamps, so nothing else changes. With users in several zones, the zone would move to the user.
+- **React now limits input, Rails still validates.** Asked for during this milestone: the date pickers stop at today in Kolkata (`src/inputRules.ts` repeats the zone; at the leaving date for a leaver's salary change), and salary fields take only digits and one point with up to 2 decimals (10 digits, as `decimal(12,2)`). A refused keystroke or paste shows a hint under the field, so a dropped comma can't turn `54000,50` into `5400050` unnoticed; commas are not stripped, because a comma can be a thousands or a decimal separator. Rails' validations are unchanged and remain the source of truth.
+- **Empty and error states:** every list, page and insight already had them (added milestone by milestone). The gap was a render crash, which showed a blank page; an error boundary around the page now shows a message and a Reload button. It tries again when the URL changes (another page, tab or filter) without remounting the page on every search keystroke (review finding).
+- **No new indexes.** Every list and insight request is between 1 and 20 ms on 10,000 employees, far under the ~300 ms goal. The composite `(country_id, status, job_title_id)` index left open in M8 would save under a millisecond, so it isn't worth the write cost and the extra schema; a trigram index for search is the step if the table grows by orders of magnitude.
+- **The `/employees/07` cache key (M7) was already fixed** (`fix(ui): one cache key for an employee whatever the URL id`).
+- **Not done:** a form left open past midnight keeps yesterday as the pickers' limit (Rails accepts the new day); a salary typed with a trailing point (`54000.`) gets Rails' "is not a number"; on a leaver's edit page the hire date picker stops at today, not at the leaving date (Rails' error covers it); phones whose keyboard has only a decimal comma can't type cents.
 
 ## Living documents
 
