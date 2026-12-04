@@ -1,5 +1,6 @@
 # Kamal deploy config. Run Kamal from backend/ with these set in your shell
-# (see "Deployment" in the root README): KAMAL_HOST, APP_DOMAIN, BACKEND_DATABASE_PASSWORD.
+# (see "Deployment" in the root README): KAMAL_HOST, APP_DOMAIN, BACKEND_DATABASE_PASSWORD,
+# HR_MANAGER_EMAIL, HR_MANAGER_PASSWORD.
 # The server IP and domain come from ENV so they are never committed.
 
 # Name of your application. Used to uniquely configure containers.
@@ -34,6 +35,8 @@ env:
   secret:
     - RAILS_MASTER_KEY
     - BACKEND_DATABASE_PASSWORD
+    - HR_MANAGER_EMAIL
+    - HR_MANAGER_PASSWORD
   clear:
     APP_DOMAIN: <%= ENV.fetch("APP_DOMAIN") %>
     DATABASE_HOST: hrms-db

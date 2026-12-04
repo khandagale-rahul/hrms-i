@@ -40,5 +40,8 @@ module Backend
     # Middleware like session, flash, cookies can be added back manually.
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
+
+    # The session cookie needs the cookie middleware, which API-only apps leave out.
+    config.middleware.use ActionDispatch::Cookies
   end
 end
