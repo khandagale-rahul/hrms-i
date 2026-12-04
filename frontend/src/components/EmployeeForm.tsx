@@ -65,6 +65,8 @@ export function EmployeeForm({ initialValues, save, submitLabel, cancelTo }: Pro
     setFieldErrors({})
     try {
       const employee = await save(values)
+      // A refetch that started before the save would otherwise put the old details back.
+      await queryClient.cancelQueries({ queryKey: ['employee', String(employee.id)] })
       queryClient.setQueryData(['employee', String(employee.id)], employee)
       void queryClient.invalidateQueries({ queryKey: ['employees'] })
       if (mounted.current) navigate(`/employees/${employee.id}`, { replace: true })

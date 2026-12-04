@@ -39,8 +39,8 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
 | M3  | Employee list and seed        | 1.5 h  | done   |
 | M4  | Search, filter, sort          | 1 h    | done   |
 | M5  | Create and edit employee      | 1 h    | done   |
-| M6  | Salary changes and history    | 1 h    | next   |
-| M7  | Mark as leaver                | 0.5 h  | todo   |
+| M6  | Salary changes and history    | 1 h    | done   |
+| M7  | Mark as leaver                | 0.5 h  | next   |
 | M8  | Insights: pay in a country    | 1 h    | todo   |
 | M9  | Insights: cross-country, cost | 1 h    | todo   |
 | M10 | CSV export                    | 0.5 h  | todo   |
@@ -198,7 +198,7 @@ Commits: `feat(api): create and update employee` · `feat(ui): employee form and
 - **Code review fixes (UI):** errors for fields the form doesn't show are named ("Left on must be …"); leaving the form while a save is running no longer redirects afterwards; a failed background refresh doesn't put an error over a loaded page; `formatDate` doesn't roll impossible dates over.
 - **Not done (future work):** after editing a leaver's hire date to after their leaving date, the error reads "Left on must be greater than or equal to …"; M7 owns leaving dates and will word it better. A new top-level `app/` folder (`app/services`) needs a Rails server restart in development.
 
-### M6 – Salary changes and history
+### M6 – Salary changes and history ✅
 
 - `SalaryChanges::Record`: validates the effective date (between hire date and today), inserts the change and updates `current_salary` to the latest effective date, all in one transaction
 - Specs: a back-dated change does not overwrite a newer current salary; an invalid date is rejected
@@ -206,6 +206,20 @@ Commits: `feat(api): create and update employee` · `feat(ui): employee form and
 - React: "Record salary change" form and history table on the detail page
 
 Commits: `feat: record salary change service` · `feat(api): salary change endpoint` · `feat(ui): salary history and change form`
+
+**Result:** on the employee page, HR records a new salary with an effective date and sees the full history, newest first. The latest effective date sets `current_salary`, so a back-dated change corrects history without replacing a newer salary, and the list shows the new salary.
+
+**Deviations:**
+
+- **History in every single-employee response**, not only `show`: create, update and the new `POST /api/v1/employees/:employee_id/salary_changes` return `salary_history` too, so the detail page's cached employee has the same shape whatever filled it. The list leaves it out.
+- **Leavers can still get a back-dated change**, up to their leaving date, to correct history. A change after the leaving date is rejected.
+- **History is append-only.** A second change on the same date is rejected ("already has a salary change on this date"), not replaced, and past changes can't be edited or deleted, so a wrongly entered starting salary can't be corrected in the app. Listed as left out in REQUIREMENTS.md.
+- **The employee row is locked** while a change is recorded (as in `Employees::Update`), so two changes at once can't leave `current_salary` behind, and the dates are checked against the employee as saved. The unique `(employee_id, effective_on)` index still backs it: a violation is a field error, not a 500.
+- **`current_salary` is written with `update_columns`**, so an unrelated employee rule that no longer holds on an old row can't turn a valid raise into a 500.
+- **"Today" is the server's UTC date** for salary dates too (see M3).
+- **Code review fixes (UI):** a background refetch that started before a save can no longer put the old salary back (queries are cancelled before the saved employee is cached; the same fix went into the employee edit form as a separate commit); the change form starts empty for each employee; the date hint names the leaving date for a leaver.
+- **One code review round per step** in this milestone (the user's call), instead of up to two.
+- **Not done (future work):** an impossible date sent straight to the API (`2025-02-30`) reads "can't be blank"; the form's date picker can't send one. The date range rules live in the service, so a direct `SalaryChange` write (console) skips them.
 
 ### M7 – Mark as leaver
 

@@ -295,3 +295,23 @@ How AI tools were used to build this app. Each entry records the prompt, what ca
 **My decision:** Allowed a country change only within the same currency (fixes typos like Germany → France) and listed moving someone to another currency as left out. Locked the employee row during edits. Fixed the UI findings with tests.
 
 **Lesson:** "Currency comes from the country" was a good rule for consistency, but it made the country field quietly control the meaning of every stored amount. Reviews are good at finding where one field quietly controls another; a product question like this is mine to answer, not the AI's.
+
+### M6 – Two product questions before the first spec
+
+**Prompt:** "Let's start milestone 6 from plan."
+
+**AI output:** The plan asked two things the requirements didn't answer: can a leaver still get a salary change, and what happens to a second change on the same date (reject or replace)? It recommended allowing back-dated changes for leavers up to their leaving date and rejecting same-day duplicates.
+
+**My decision:** Both as recommended: history can be corrected for leavers, and it stays append-only. Editing past changes is listed as left out.
+
+**Lesson:** "Record a salary with an effective date" hid two edge cases at the boundaries (end of employment, same day). Settling them in the plan meant each became one spec, not a rework.
+
+### M6 – Reviews kept a valid raise from failing for unrelated reasons
+
+**Prompt:** The usual loop: failing specs first, then code, then review. Midway: "limit the code review to 1 in this session."
+
+**AI output:** The first service updated `current_salary` with `update!`, which re-ran every employee validation, so a legacy row with a bad email would turn a valid raise into a 500. I had also dropped the unique-index rescue because the row lock made the race "impossible"; the review pointed to the `CLAUDE.md` rule to turn index violations into field errors anyway. In the UI, the review found that a background refetch could put the old salary back after a save, and that the same race was already in the M5 edit form.
+
+**My decision:** Write only the salary column (`update_columns`), keep the rescue, cancel in-flight queries before caching a saved employee in both forms (the edit form fix as its own commit), and one review round per step for the rest of the session.
+
+**Lesson:** "Can't happen because of the lock" holds only while every writer takes the lock. A project rule written down earlier (`CLAUDE.md`) settled the argument faster than reasoning about it again.
