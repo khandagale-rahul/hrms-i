@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/client'
-import { fetchEmployee } from '../api/employees'
+import { employeeQueryKey, fetchEmployee } from '../api/employees'
 import { MarkAsLeaver } from '../components/MarkAsLeaver'
 import { SalaryHistory } from '../components/SalaryHistory'
 import { StatusBadge } from '../components/StatusBadge'
@@ -11,7 +11,7 @@ import { formatDate, formatMoney } from '../format'
 
 export function EmployeePage() {
   const { id = '' } = useParams()
-  const { data: employee, error, isPending } = useQuery({ queryKey: ['employee', id], queryFn: () => fetchEmployee(id) })
+  const { data: employee, error, isPending } = useQuery({ queryKey: employeeQueryKey(id), queryFn: () => fetchEmployee(id) })
 
   return (
     <Stack>

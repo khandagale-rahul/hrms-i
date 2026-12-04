@@ -59,6 +59,16 @@ export type EmployeeDetails = {
   current_salary?: string
 }
 
+/**
+ * The cache key for one employee. The page has the URL's id ("07") and a save has the number (7),
+ * so the id is read the way Rails reads it (its leading digits) and both use the same key. An id
+ * with no digits keeps its own key.
+ */
+export function employeeQueryKey(id: number | string) {
+  const number = Number.parseInt(String(id), 10)
+  return ['employee', Number.isNaN(number) ? String(id) : String(number)] as const
+}
+
 export function fetchEmployee(id: string): Promise<Employee> {
   return getJson<Employee>(`/api/v1/employees/${encodeURIComponent(id)}`)
 }

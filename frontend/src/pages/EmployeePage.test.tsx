@@ -210,6 +210,24 @@ describe('EmployeePage', () => {
       expect(screen.getByText('Left')).toBeInTheDocument()
     })
 
+    it('updates the page when its URL id has a leading zero', async () => {
+      const employee = buildEmployee({ id: 7 })
+      stubApi({
+        'GET /api/v1/employees/07': () => Response.json(employee),
+        'POST /api/v1/employees/7/leaving': () => Response.json({ ...employee, status: 'left', left_on: '2025-06-30' }),
+      })
+      const user = userEvent.setup()
+      renderEmployeeRoute('/employees/07')
+      await user.click(await screen.findByRole('button', { name: 'Mark as leaver' }))
+      const dialog = screen.getByRole('dialog', { name: 'Mark as leaver' })
+
+      await user.type(within(dialog).getByLabelText(/^Leaving date/), '2025-06-30')
+      await user.click(within(dialog).getByRole('button', { name: 'Mark as leaver' }))
+
+      expect(await screen.findByText('30 June 2025')).toBeInTheDocument()
+      expect(screen.getByText('Left')).toBeInTheDocument()
+    })
+
     it('closes on Cancel without sending anything', async () => {
       const fetchSpy = stubApi({ 'GET /api/v1/employees/7': () => Response.json(buildEmployee({ id: 7 })) })
       const { user, dialog } = await openDialog()

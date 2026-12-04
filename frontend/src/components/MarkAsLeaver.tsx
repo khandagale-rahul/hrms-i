@@ -2,7 +2,7 @@ import { Alert, Button, Group, Modal, Stack, Text, TextInput } from '@mantine/co
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
-import type { Employee } from '../api/employees'
+import { employeeQueryKey, type Employee } from '../api/employees'
 import { markAsLeft } from '../api/leavings'
 
 // A button that opens a dialog asking for the leaving date. Rails checks the date; its error
@@ -36,8 +36,8 @@ export function MarkAsLeaver({ employee }: { employee: Employee }) {
     try {
       const updated = await markAsLeft(employee.id, { left_on: leftOn })
       // A refetch that started before the save would otherwise put the old status back.
-      await queryClient.cancelQueries({ queryKey: ['employee', String(employee.id)] })
-      queryClient.setQueryData(['employee', String(employee.id)], updated)
+      await queryClient.cancelQueries({ queryKey: employeeQueryKey(employee.id) })
+      queryClient.setQueryData(employeeQueryKey(employee.id), updated)
       void queryClient.invalidateQueries({ queryKey: ['employees'] })
       setOpened(false)
     } catch (e) {
@@ -48,7 +48,7 @@ export function MarkAsLeaver({ employee }: { employee: Employee }) {
         if (otherMessages.length > 0) {
           setError(otherMessages.join(', '))
           // Such as "already left": the cached employee is out of date, so reload it.
-          void queryClient.invalidateQueries({ queryKey: ['employee', String(employee.id)] })
+          void queryClient.invalidateQueries({ queryKey: employeeQueryKey(employee.id) })
         }
       } else {
         setError(e instanceof ApiError ? e.message : 'Could not reach the server. Try again.')

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError, type FieldErrors } from '../api/client'
-import type { Employee, EmployeeDetails } from '../api/employees'
+import { employeeQueryKey, type Employee, type EmployeeDetails } from '../api/employees'
 import { fetchReferenceData } from '../api/referenceData'
 
 type Props = {
@@ -66,8 +66,8 @@ export function EmployeeForm({ initialValues, save, submitLabel, cancelTo }: Pro
     try {
       const employee = await save(values)
       // A refetch that started before the save would otherwise put the old details back.
-      await queryClient.cancelQueries({ queryKey: ['employee', String(employee.id)] })
-      queryClient.setQueryData(['employee', String(employee.id)], employee)
+      await queryClient.cancelQueries({ queryKey: employeeQueryKey(employee.id) })
+      queryClient.setQueryData(employeeQueryKey(employee.id), employee)
       void queryClient.invalidateQueries({ queryKey: ['employees'] })
       if (mounted.current) navigate(`/employees/${employee.id}`, { replace: true })
     } catch (e) {

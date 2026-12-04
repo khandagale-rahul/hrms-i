@@ -2,7 +2,7 @@ import { Alert, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router'
 import { ApiError } from '../api/client'
-import { fetchEmployee, updateEmployee, type Employee } from '../api/employees'
+import { employeeQueryKey, fetchEmployee, updateEmployee, type Employee } from '../api/employees'
 import { EmployeeForm } from '../components/EmployeeForm'
 
 // The salary is not edited here: later salaries are recorded as salary changes.
@@ -19,7 +19,7 @@ function detailsOf(employee: Employee) {
 
 export function EditEmployeePage() {
   const { id = '' } = useParams()
-  const { data: employee, error, isPending } = useQuery({ queryKey: ['employee', id], queryFn: () => fetchEmployee(id) })
+  const { data: employee, error, isPending } = useQuery({ queryKey: employeeQueryKey(id), queryFn: () => fetchEmployee(id) })
 
   return (
     <Stack>

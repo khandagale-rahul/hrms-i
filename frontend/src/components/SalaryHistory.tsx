@@ -2,7 +2,7 @@ import { Alert, Button, Group, Paper, Stack, Table, Text, TextInput, Title } fro
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { ApiError, type FieldErrors } from '../api/client'
-import type { Employee } from '../api/employees'
+import { employeeQueryKey, type Employee } from '../api/employees'
 import { recordSalaryChange, type SalaryChangeDetails } from '../api/salaryChanges'
 import { formatDate, formatMoney } from '../format'
 
@@ -34,8 +34,8 @@ export function SalaryHistory({ employee }: { employee: Employee }) {
     try {
       const updated = await recordSalaryChange(employee.id, values)
       // A refetch that started before the save would otherwise put the old salary back.
-      await queryClient.cancelQueries({ queryKey: ['employee', String(employee.id)] })
-      queryClient.setQueryData(['employee', String(employee.id)], updated)
+      await queryClient.cancelQueries({ queryKey: employeeQueryKey(employee.id) })
+      queryClient.setQueryData(employeeQueryKey(employee.id), updated)
       void queryClient.invalidateQueries({ queryKey: ['employees'] })
       setValues(EMPTY)
     } catch (e) {
