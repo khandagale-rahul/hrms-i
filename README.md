@@ -6,7 +6,7 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 
 **Live:** https://hrms.accruett.com
 
-> **Status:** M6 done: HR adds, views and edits employees, records salary changes and sees each employee's salary history. Marking leavers arrives in M7. See [progress](#progress).
+> **Status:** M7 done: HR adds, views and edits employees, records salary changes, sees each employee's salary history and marks leavers. Insights arrive in M8. See [progress](#progress).
 
 ## Features
 
@@ -16,6 +16,7 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 - **Add, view and edit employees:** an "Add employee" button opens a form for name, email, country, department, job title, hire date and salary (labelled with the country's currency). Each name in the list opens the employee's page, with an Edit button. The employee code is generated; the salary entered becomes the first salary change, dated the hire date. Rails validates everything and its errors show under each field (required fields, valid and unique email, hire date not in the future, salary above 0).
 - **Safe edits:** correcting the hire date moves the starting salary with it, and can't move past a later salary change. The country can only change to one with the same currency, because salary amounts are stored in the country's currency. The salary itself is not edited here; it changes through salary changes.
 - **Salary changes and history:** the employee page lists every salary change, newest first, and has a "Record salary change" form (new salary in the employee's currency, effective date). The latest effective date is the current salary, so a back-dated change joins the history without replacing a newer salary. The date must be between the hire date and today (the leaving date, for a leaver), and only one change per day; Rails' errors show under each field. History is append-only: past changes are not edited or deleted.
+- **Leavers:** an active employee's page has a "Mark as leaver" button that asks for the leaving date. The date must be between the hire date and today, and not before the latest salary change; Rails' errors show under the field. The employee is kept (never deleted): the status becomes "left" and the leaving date shows on their page, and the list's status filter finds them.
 - **Demo data:** 10,000 realistic employees across 10 countries, 8 departments and 15 job titles, each with 1–3 salary changes. The seed is deterministic: the same data every time.
 - **Reference data:** countries, their currencies and fixed USD rates (ECB reference rates of 1 December 2026), departments and job titles live in database tables, so every employee points to a valid entry. See the [data model](docs/ARCHITECTURE.md).
 
@@ -170,7 +171,7 @@ The list runs a fixed number of SQL queries per page, for every sort (specs chec
 - [x] M4 – Search, filter, sort
 - [x] M5 – Create and edit employee
 - [x] M6 – Salary changes and history
-- [ ] M7 – Mark as leaver
+- [x] M7 – Mark as leaver
 - [ ] M8 – Insights: pay in a country
 - [ ] M9 – Insights: cross-country and cost
 - [ ] M10 – CSV export

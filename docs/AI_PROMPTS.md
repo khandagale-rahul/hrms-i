@@ -315,3 +315,23 @@ How AI tools were used to build this app. Each entry records the prompt, what ca
 **My decision:** Write only the salary column (`update_columns`), keep the rescue, cancel in-flight queries before caching a saved employee in both forms (the edit form fix as its own commit), and one review round per step for the rest of the session.
 
 **Lesson:** "Can't happen because of the lock" holds only while every writer takes the lock. A project rule written down earlier (`CLAUDE.md`) settled the argument faster than reasoning about it again.
+
+### M7 – A rule found by reading the previous milestone
+
+**Prompt:** "Let's start milestone m7, plan to do it in 2 commits."
+
+**AI output:** Besides the date range in the plan (hire date to today), it proposed that the leaving date can't be before the latest salary change, because M6 already refuses changes after the leaving date. It also suggested a nested `leaving` resource, refusing a second leaving, and fixing the M5 error wording that `plan.md` had left to M7.
+
+**My decision:** Approved all three. Asked why the service used `update_columns`; the answer (an unrelated rule on an old row shouldn't block leaving; the database constraints still back the leaving rules; callbacks are skipped) matched the M6 convention, so I kept it.
+
+**Lesson:** Rules come in pairs across milestones: "no salary change after leaving" (M6) needs "no leaving before the last salary change" (M7). Asking the AI to read earlier deviations before planning found it.
+
+### M7 – Reviews found errors with nowhere to show
+
+**Prompt:** The usual loop: failing specs, code, up to two review rounds per commit.
+
+**AI output:** Round 1 on the backend found that a leaver's hire date edited past both a later raise and the leaving date still returned a `left_on` error, which the edit form has no field for. Round 1 on the UI found that "already left" (from another tab) left the page showing Active. Round 2 flagged that saves write the cache under the numeric id while the page reads the URL's id (`/employees/07`), a bug already in two other forms.
+
+**My decision:** Fixed the first two with tests. Left the cache key for M11, since the fix touches three components outside this milestone.
+
+**Lesson:** "Rails returns the error, React shows it" holds only if the error lands on a field the form shows. Reviews are good at checking where each message ends up.

@@ -40,8 +40,8 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
 | M4  | Search, filter, sort          | 1 h    | done   |
 | M5  | Create and edit employee      | 1 h    | done   |
 | M6  | Salary changes and history    | 1 h    | done   |
-| M7  | Mark as leaver                | 0.5 h  | next   |
-| M8  | Insights: pay in a country    | 1 h    | todo   |
+| M7  | Mark as leaver                | 0.5 h  | done   |
+| M8  | Insights: pay in a country    | 1 h    | next   |
 | M9  | Insights: cross-country, cost | 1 h    | todo   |
 | M10 | CSV export                    | 0.5 h  | todo   |
 | M11 | Polish, docs, demo            | 1 h    | todo   |
@@ -221,12 +221,25 @@ Commits: `feat: record salary change service` · `feat(api): salary change endpo
 - **One code review round per step** in this milestone (the user's call), instead of up to two.
 - **Not done (future work):** an impossible date sent straight to the API (`2025-02-30`) reads "can't be blank"; the form's date picker can't send one. The date range rules live in the service, so a direct `SalaryChange` write (console) skips them.
 
-### M7 – Mark as leaver
+### M7 – Mark as leaver ✅
 
 - `Employees::MarkAsLeft`: leaving date between hire date and today; status becomes left; no delete
 - Specs, endpoint, and a React action on the detail page
 
 Commits: `feat: mark employee as left` · `feat(ui): mark as leaver action`
+
+**Result:** on an active employee's page, HR clicks "Mark as leaver", picks a leaving date and confirms. The status becomes "left", the leaving date shows on the page, and the row and its salary history are kept.
+
+**Deviations:**
+
+- **Endpoint is a nested resource:** `POST /api/v1/employees/:employee_id/leaving` (`{ leaving: { left_on } }`), like `salary_changes`, not a `mark_as_left` member route. It returns 200 with the employee and history: it changes the employee rather than creating a row.
+- **The leaving date can't be before the latest salary change.** M6 refuses salary changes after the leaving date, so this keeps a raise from appearing after someone left ("must be on or after the latest salary change (1 April 2025)").
+- **Marking a leaver twice is refused** ("This employee has already left", a `base` error). Undoing a leaver stays out, with re-hiring.
+- **`status` and `left_on` are written with `update_columns`** under a row lock, as in M6, so an unrelated rule that no longer holds on an old row can't block leaving. The database check constraints still back the leaving rules.
+- **M5's wording fixed:** a leaver's hire date edited past the leaving date now reads "must be on or before the leaving date (31 January 2025)" under the hire date, not "Left on must be …". When a later salary change also blocks the date, only that message shows.
+- **The confirmation is a dialog** with the date field, not a separate "are you sure" step. Errors other than the date (such as "already left" from another tab) show in the dialog and reload the employee.
+- **Code review fixes:** no `left_on` error the edit form can't show; the rejected date isn't left on the employee object; the page reloads when the employee already left elsewhere; the dialog can't be closed while a save runs.
+- **Not done (future work):** the employee page caches data under the URL's id but saves write under the numeric id, so `/employees/07` wouldn't update after a save (also in the edit and salary forms; for M11). "Today" is still the server's UTC date (see M3). An impossible date sent straight to the API reads "can't be blank", as in M6.
 
 ### M8 – Insights: pay in a country
 
