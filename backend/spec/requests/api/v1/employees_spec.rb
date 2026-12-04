@@ -94,4 +94,57 @@ RSpec.describe "Employees API", type: :request do
       end
     end
   end
+
+  describe "GET /api/v1/employees with search, filters and sort" do
+    before { log_in }
+
+    context "with search and filters" do
+      let(:country) { create(:country) }
+      let!(:match) { create(:employee, full_name: "Ana Lima", country:) }
+
+      before do
+        create(:employee, full_name: "Ana Souza")
+        create(:employee, :left, full_name: "Ana Lima", country:)
+      end
+
+      it "returns only the matches and counts only them", :aggregate_failures do
+        get "/api/v1/employees", params: { q: "ana", country_id: country.id, status: "active" }
+
+        expect(response.parsed_body["employees"].pluck("id")).to eq([ match.id ])
+        expect(response.parsed_body["meta"]).to include("total_count" => 1, "total_pages" => 1)
+      end
+    end
+
+    context "when sorting by salary" do
+      let!(:high) { create(:employee, current_salary: "90000.00") }
+      let!(:middle) { create(:employee, current_salary: "60000.00") }
+
+      before { create(:employee, current_salary: "40000.00") }
+
+      it "returns the highest first, a page at a time", :aggregate_failures do
+        get "/api/v1/employees", params: { sort: "salary", direction: "desc", per_page: 2 }
+
+        expect(response.parsed_body["employees"].pluck("id")).to eq([ high.id, middle.id ])
+        expect(response.parsed_body["meta"]).to include("total_count" => 3, "total_pages" => 2)
+      end
+    end
+
+    it "ignores filter values that are lists or objects", :aggregate_failures do
+      employee = create(:employee)
+
+      get "/api/v1/employees?q[]=x&country_id[x]=1&status[]=left"
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["employees"].pluck("id")).to eq([ employee.id ])
+    end
+
+    it "runs the same number of queries when sorting by salary" do
+      create_list(:employee, 2)
+      few = count_queries { get "/api/v1/employees", params: { sort: "salary" } }
+      create_list(:employee, 20)
+      many = count_queries { get "/api/v1/employees", params: { sort: "salary" } }
+
+      expect(many).to eq(few)
+    end
+  end
 end

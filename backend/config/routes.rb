@@ -10,6 +10,7 @@ Rails.application.routes.draw do
       get "health", to: "health#show"
       resource :session, only: %i[show create destroy]
       resources :employees, only: :index
+      resource :reference_data, only: :show
     end
   end
 
