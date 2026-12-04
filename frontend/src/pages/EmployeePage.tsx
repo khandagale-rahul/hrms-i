@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { fetchEmployee } from '../api/employees'
+import { SalaryHistory } from '../components/SalaryHistory'
 import { StatusBadge } from '../components/StatusBadge'
 import { formatDate, formatMoney } from '../format'
 
@@ -53,6 +54,8 @@ export function EmployeePage() {
               {employee.left_on && <Detail label="Left on">{formatDate(employee.left_on)}</Detail>}
             </SimpleGrid>
           </Paper>
+          {/* Keyed so a typed change or its errors don't carry over to another employee. */}
+          <SalaryHistory key={employee.id} employee={employee} />
         </>
       )}
     </Stack>

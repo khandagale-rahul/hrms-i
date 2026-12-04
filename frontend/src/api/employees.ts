@@ -17,6 +17,14 @@ export type Employee = {
   status: 'active' | 'left'
   hire_date: string
   left_on: string | null
+  /** Newest first. Only on a single employee's response, not in the list. */
+  salary_history?: SalaryHistoryEntry[]
+}
+
+export type SalaryHistoryEntry = {
+  /** Decimal string, e.g. "54000.50". */
+  amount: string
+  effective_on: string
 }
 
 export type EmployeesPage = {
