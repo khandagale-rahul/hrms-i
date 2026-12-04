@@ -126,4 +126,98 @@ describe('EmployeePage', () => {
       expect(await screen.findByText('Employee not found')).toBeInTheDocument()
     })
   })
+
+  describe('mark as leaver', () => {
+    async function openDialog() {
+      const user = userEvent.setup()
+      renderEmployeeRoute('/employees/7')
+      await user.click(await screen.findByRole('button', { name: 'Mark as leaver' }))
+      return { user, dialog: screen.getByRole('dialog', { name: 'Mark as leaver' }) }
+    }
+
+    it('is not offered for a leaver', async () => {
+      stubApi({ 'GET /api/v1/employees/7': () => Response.json(buildEmployee({ id: 7, status: 'left', left_on: '2025-06-30' })) })
+
+      renderEmployeeRoute('/employees/7')
+
+      await screen.findByText('30 June 2025')
+      expect(screen.queryByRole('button', { name: 'Mark as leaver' })).not.toBeInTheDocument()
+    })
+
+    it('marks the employee as left and shows the leaving date', async () => {
+      const employee = buildEmployee({ id: 7 })
+      const fetchSpy = stubApi({
+        'GET /api/v1/employees/7': () => Response.json(employee),
+        'POST /api/v1/employees/7/leaving': () => Response.json({ ...employee, status: 'left', left_on: '2025-06-30' }),
+      })
+      const { user, dialog } = await openDialog()
+
+      await user.type(within(dialog).getByLabelText(/^Leaving date/), '2025-06-30')
+      await user.click(within(dialog).getByRole('button', { name: 'Mark as leaver' }))
+
+      expect(await screen.findByText('30 June 2025')).toBeInTheDocument()
+      expect(screen.getByText('Left')).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Mark as leaver' })).not.toBeInTheDocument()
+      expect(requestBody(fetchSpy, 'POST')).toEqual({ leaving: { left_on: '2025-06-30' } })
+    })
+
+    it('shows the date error from Rails under the field and stays open', async () => {
+      stubApi({
+        'GET /api/v1/employees/7': () => Response.json(buildEmployee({ id: 7 })),
+        'POST /api/v1/employees/7/leaving': () =>
+          Response.json({ errors: { left_on: ['must be on or after the hire date (1 April 2022)'] } }, { status: 422 }),
+      })
+      const { user, dialog } = await openDialog()
+
+      await user.type(within(dialog).getByLabelText(/^Leaving date/), '2022-01-01')
+      await user.click(within(dialog).getByRole('button', { name: 'Mark as leaver' }))
+
+      await waitFor(() =>
+        expect(within(dialog).getByLabelText(/^Leaving date/)).toHaveAccessibleDescription(/must be on or after the hire date \(1 April 2022\)/),
+      )
+      expect(within(dialog).getByLabelText(/^Leaving date/)).toHaveValue('2022-01-01')
+      expect(screen.getByText('Active')).toBeInTheDocument()
+    })
+
+    it('shows an error that isn’t about the date', async () => {
+      stubApi({
+        'GET /api/v1/employees/7': () => Response.json(buildEmployee({ id: 7 })),
+        'POST /api/v1/employees/7/leaving': () =>
+          Response.json({ errors: { base: ['This employee has already left'] } }, { status: 422 }),
+      })
+      const { user, dialog } = await openDialog()
+
+      await user.click(within(dialog).getByRole('button', { name: 'Mark as leaver' }))
+
+      expect(await within(dialog).findByText('This employee has already left')).toBeInTheDocument()
+    })
+
+    it('reloads the employee when they have already left elsewhere', async () => {
+      let employee = buildEmployee({ id: 7 })
+      stubApi({
+        'GET /api/v1/employees/7': () => Response.json(employee),
+        'POST /api/v1/employees/7/leaving': () => {
+          employee = { ...employee, status: 'left', left_on: '2025-01-31' }
+          return Response.json({ errors: { base: ['This employee has already left'] } }, { status: 422 })
+        },
+      })
+      const { user, dialog } = await openDialog()
+
+      await user.click(within(dialog).getByRole('button', { name: 'Mark as leaver' }))
+
+      expect(await screen.findByText('31 January 2025')).toBeInTheDocument()
+      expect(screen.getByText('Left')).toBeInTheDocument()
+    })
+
+    it('closes on Cancel without sending anything', async () => {
+      const fetchSpy = stubApi({ 'GET /api/v1/employees/7': () => Response.json(buildEmployee({ id: 7 })) })
+      const { user, dialog } = await openDialog()
+
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
+    })
+  })
 })

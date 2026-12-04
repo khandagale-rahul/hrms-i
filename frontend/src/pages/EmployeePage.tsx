@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { fetchEmployee } from '../api/employees'
+import { MarkAsLeaver } from '../components/MarkAsLeaver'
 import { SalaryHistory } from '../components/SalaryHistory'
 import { StatusBadge } from '../components/StatusBadge'
 import { formatDate, formatMoney } from '../format'
@@ -39,9 +40,12 @@ export function EmployeePage() {
               </Group>
               <Text c="dimmed">{employee.employee_code}</Text>
             </Stack>
-            <Button component={Link} to={`/employees/${employee.id}/edit`} variant="default">
-              Edit
-            </Button>
+            <Group gap="sm">
+              <Button component={Link} to={`/employees/${employee.id}/edit`} variant="default">
+                Edit
+              </Button>
+              {employee.status === 'active' && <MarkAsLeaver key={employee.id} employee={employee} />}
+            </Group>
           </Group>
           <Paper withBorder p="lg">
             <SimpleGrid component="dl" cols={{ base: 1, sm: 2, md: 3 }} m={0}>
