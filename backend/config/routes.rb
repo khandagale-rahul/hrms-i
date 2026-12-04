@@ -11,6 +11,9 @@ Rails.application.routes.draw do
     end
   end
 
-  # Defines the root path route ("/")
-  # root "posts#index"
+  # Serve the React app for every other HTML request; React Router handles the page.
+  constraints ->(request) { request.format.html? && !request.path.start_with?("/api") } do
+    root "frontend#index"
+    get "*path", to: "frontend#index"
+  end
 end
