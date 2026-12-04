@@ -11,5 +11,6 @@ hr_email = hr_manager_setting.call("HR_MANAGER_EMAIL", "hr@example.com")
 hr_password = hr_manager_setting.call("HR_MANAGER_PASSWORD", "password")
 
 load Rails.root.join("db/seeds/reference_data.rb")
+load Rails.root.join("db/seeds/employees.rb")
 
 User.find_or_create_by!(email_address: hr_email) { |user| user.password = hr_password }
