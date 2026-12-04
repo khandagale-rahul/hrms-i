@@ -49,3 +49,5 @@ group :development, :test do
   gem "rspec-rails", "~> 8.1"
   gem "factory_bot_rails", "~> 6.5"
 end
+
+gem "pagy", "~> 43.8"
