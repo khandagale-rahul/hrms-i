@@ -19,11 +19,12 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
 - **Repo layout:** `backend/` (Rails 8 API + PostgreSQL) and `frontend/` (React + Vite), each with its own tooling and its own CI job.
 - **One origin:** in development, Vite proxies `/api` to Rails. In production, the React build is copied into `backend/public` and Rails serves it with a fallback route for React pages. One service, cookie session, no CORS.
 - JSON endpoints under `/api/v1`.
-- **Data model**
-  - `employees`: `employee_code` (unique, `EMP-00001`), `full_name`, `email` (unique), `job_title`, `department`, `country_code`, `hire_date`, `status` (active/left), `left_on`, `current_salary` (decimal 12,2)
-  - `salary_changes`: `employee_id`, `amount` (decimal 12,2), `effective_on`
+- **Data model** (diagram and constraints in [ARCHITECTURE.md](ARCHITECTURE.md))
+  - Reference tables, seeded: `currencies` (`code`, `usd_rate` decimal(20,10), `rate_date`), `countries` (`code`, `name`, → currency), `departments`, `job_titles`
+  - `employees`: `employee_code` (unique, `EMP-00001`), `full_name`, `email` (unique), → country, → department, → job title, `hire_date`, `status` (active/left), `left_on`, `current_salary` (decimal 12,2)
+  - `salary_changes`: `employee_id`, `amount` (decimal 12,2), `effective_on` (unique per employee)
   - `current_salary` is a denormalised copy of the latest salary change, kept in step inside one transaction, so the list can filter and sort without a join.
-- **Reference data in config, not tables:** countries → currency, and currency → USD rate with its "as of" date (`config/compensation.yml`), read through a small `Country` / `ExchangeRates` object.
+  - The rate belongs to the currency; USD figures are `amount * usd_rate`, computed when read.
 - **Logic lives in POROs:** `Insights::*` query objects (SQL aggregation, `percentile_cont`), `SalaryChanges::Record`, `Employees::MarkAsLeft`, `EmployeeCsv`. Controllers stay thin.
 - **Frontend:** React + TypeScript + Vite, TanStack Query, React Router, Mantine. Four screens: login, employee list, employee detail/edit, insights.
 - **Testing:** RSpec (models, services, request specs) and Vitest + Testing Library.
@@ -117,17 +118,22 @@ Commits: `feat(auth): session login for HR manager` · `feat(ui): login page and
 
 **Goal:** HR sees all 10,000 employees, a page at a time.
 
-- Migrations for `employees` and `salary_changes`, with indexes on `country_code`, `department`, `job_title`, `status` and `current_salary`
-- `config/compensation.yml` and `Country` / `ExchangeRates`, with specs
+- Migrations and models for `currencies`, `countries`, `departments` and `job_titles`, seeded idempotently (ECB rates of 1 December 2026)
+- Migrations for `employees` and `salary_changes` with the foreign keys, indexes and check constraints in [ARCHITECTURE.md](ARCHITECTURE.md)
 - Model validations with specs (required fields, uniqueness, salary > 0, hire date not in the future)
 - Deterministic seed: fixed random seed, `insert_all`, 10,000 employees, each with 1–3 salary changes, finishing in seconds
 - Carried over from M2: a 401 from any API call clears the user and sends them to login
 - `GET /api/v1/employees` with pagination (Pagy) and a request spec
 - React: paginated table (code, name, title, department, country, salary with currency, status)
 
-Commits: `feat: employee and salary change models` · `feat: country and exchange rate reference data` · `feat: deterministic seed of 10k employees` · `feat(api): paginated employee list` · `feat(ui): employee list page`
+Commits: `feat: currency, country, department and job title reference data` · `feat: employee and salary change models` · `feat: deterministic seed of 10k employees` · `feat(api): paginated employee list` · `feat(ui): employee list page`
 
 **Done when:** the list loads quickly with 10k rows. Record timings in README.
+
+**Deviations (decided before starting):**
+
+- **Reference data in tables, not `config/compensation.yml`.** Countries, currencies (with their USD rate), departments and job titles are seeded tables with foreign keys from `employees`. Foreign keys keep values consistent, USD cost by department can join the rate in SQL, and filter dropdowns read small tables. HR picks departments and job titles from these fixed lists; managing them in the UI is left out of v1.
+- **Rate as a column on `currencies`**, not a separate `exchange_rates` table: v1 has one fixed rate per currency.
 
 ### M4 – Search, filter, sort
 
@@ -191,7 +197,7 @@ Commits: `feat: employee CSV export` · `feat(ui): export button`
 - Check timings against the ~300 ms goal and add any missing index; filter salary params out of logs
 - Empty and error states in the UI
 - README final pass: features, architecture, trade-offs, performance notes, how AI was used (link to `AI_PROMPTS.md`)
-- Optional `docs/ARCHITECTURE.md` with a simple diagram
+- `docs/ARCHITECTURE.md`: add the request flow and deployment next to the data model
 - Record the demo video and link it in the README
 
 Commits: `perf: ...` · `chore: ui empty and error states` · `docs: architecture and trade-offs` · `docs: demo link`
