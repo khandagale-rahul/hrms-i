@@ -15,8 +15,9 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 
 ## Planned stack
 
-- **Backend:** Ruby on Rails 8, PostgreSQL
-- **Frontend:** React + TypeScript (Vite), served by the same Rails app (one repo, one deploy)
+- **Backend** (`backend/`): Ruby on Rails 8 API, PostgreSQL
+- **Frontend** (`frontend/`): React + TypeScript (Vite)
+- **Deploy:** one service. Rails serves the built frontend, so it's one origin with no CORS.
 - **Tests:** RSpec, Vitest + Testing Library
 - **CI/CD:** GitHub Actions, deployed on Render
 

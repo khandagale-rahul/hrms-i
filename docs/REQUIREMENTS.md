@@ -39,7 +39,7 @@ Every figure is shown with its headcount, so stats for small groups are read wit
 | **Validation**     | Required fields, unique employee ID and email, salary > 0, hire date not in the future, salary effective date and leaving date between hire date and today. Errors shown next to each field.                         |
 | **Seed**           | 10,000 realistic employees across several countries, departments and job titles. Deterministic and fast.                                                                                                             |
 
-**Stack:** Ruby on Rails + PostgreSQL, with a small React (TypeScript, Vite) front end built and served by the same Rails app: one repo, one deploy, same-origin session. Rails owns validation, aggregation and CSV; React only displays data and the errors Rails returns.
+**Stack:** Ruby on Rails API + PostgreSQL (`backend/`) and a small React (TypeScript, Vite) front end (`frontend/`), in one repo. They deploy as one service: Rails serves the React build, so the session stays same-origin. Rails owns validation, aggregation and CSV; React only displays data and the errors Rails returns.
 
 ## 5. Deliberately left out, and why
 

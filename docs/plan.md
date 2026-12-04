@@ -16,7 +16,9 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
 
 ## Architecture at a glance
 
-- **Rails 8 + PostgreSQL.** JSON endpoints under `/api/v1`. Rails serves the React build (via `vite_rails`), so the app is one service on one origin.
+- **Repo layout:** `backend/` (Rails 8 API + PostgreSQL) and `frontend/` (React + Vite), each with its own tooling and its own CI job.
+- **One origin:** in development, Vite proxies `/api` to Rails. In production, the React build is copied into `backend/public` and Rails serves it with a fallback route for React pages. One service, cookie session, no CORS.
+- JSON endpoints under `/api/v1`.
 - **Data model**
   - `employees`: `employee_code` (unique, `EMP-00001`), `full_name`, `email` (unique), `job_title`, `department`, `country_code`, `hire_date`, `status` (active/left), `left_on`, `current_salary` (decimal 12,2)
   - `salary_changes`: `employee_id`, `amount` (decimal 12,2), `effective_on`
@@ -56,13 +58,15 @@ Total ≈ 10.5 h. If time runs short, cut in this order: M10 → M9 cost-by-depa
 
 **Goal:** an empty app is live and CI is green, so deployment risk is retired on day one.
 
-- `rails new` (PostgreSQL, API + views for the SPA host), RSpec, RuboCop, `vite_rails` with React + TypeScript, ESLint, Vitest
+- `backend/`: `rails new backend --api` (PostgreSQL), RSpec, RuboCop
+- `frontend/`: Vite React + TypeScript template, ESLint, Vitest + Testing Library; dev proxy for `/api`
 - `GET /api/v1/health` with a request spec; React renders an app shell that calls it
-- GitHub Actions: lint and test for both Ruby and TS
-- Deploy (Render or Fly.io) with managed PostgreSQL
+- Rails fallback route that serves `public/index.html` for non-API paths
+- GitHub Actions: separate backend and frontend jobs (lint + test)
+- Deploy (Render) as one web service: the build step builds the frontend into `backend/public`; managed PostgreSQL
 - README: purpose, stack, local setup, how to run tests, live URL
 
-Commits: `chore: rails app with rspec and rubocop` · `chore: react + vite front end` · `ci: lint and test workflow` · `chore: deploy config` · `docs: readme setup`
+Commits: `chore(backend): rails api with rspec and rubocop` · `feat(api): health endpoint` · `chore(frontend): react + vite + vitest` · `feat(ui): app shell calls health` · `ci: backend and frontend jobs` · `chore: single-service deploy config` · `docs: readme setup`
 
 **Done when:** the live URL shows the shell and CI is green.
 
