@@ -33,7 +33,9 @@ module Backend
     # These settings can be overridden in specific environments using the files
     # in config/environments, which are processed later.
     #
-    # config.time_zone = "Central Time (US & Canada)"
+    # The HR Manager works in India, so "today" (Date.current) in date rules is Kolkata's date.
+    # Timestamps are still stored in UTC.
+    config.time_zone = "Asia/Kolkata"
     # config.eager_load_paths << Rails.root.join("extras")
 
     # Only loads a smaller set of middleware suitable for API only apps.

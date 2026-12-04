@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { today } from '../inputRules'
 import { buildEmployee } from '../test/fixtures'
 import { renderEmployeeRoute, requestBody } from '../test/employeeRoutes'
 import { stubApi } from '../test/stubApi'
@@ -92,6 +93,31 @@ describe('EmployeePage', () => {
       expect(requestBody(fetchSpy, 'POST')).toEqual({ salary_change: { amount: '65000.50', effective_on: '2025-10-01' } })
     })
 
+    it('takes only a decimal amount, with up to two decimals, as the new salary', async () => {
+      stubApi({ 'GET /api/v1/employees/7': () => Response.json(buildEmployee({ id: 7, salary_history: history })) })
+      const user = userEvent.setup()
+      renderEmployeeRoute('/employees/7')
+
+      await user.type(await screen.findByLabelText(/^New salary/), '-65000.505')
+
+      expect(screen.getByLabelText(/^New salary/)).toHaveValue('65000.50')
+      expect(screen.getByLabelText(/^New salary/)).toHaveAccessibleDescription(/Use digits and one decimal point/)
+    })
+
+    it('offers effective dates up to today, or up to the leaving date for a leaver', async () => {
+      stubApi({
+        'GET /api/v1/employees/7': () => Response.json(buildEmployee({ id: 7 })),
+        'GET /api/v1/employees/8': () => Response.json(buildEmployee({ id: 8, status: 'left', left_on: '2025-06-30' })),
+      })
+
+      const { unmount } = renderEmployeeRoute('/employees/7')
+      expect(await screen.findByLabelText(/^Effective date/)).toHaveAttribute('max', today())
+      unmount()
+
+      renderEmployeeRoute('/employees/8')
+      expect(await screen.findByLabelText(/^Effective date/)).toHaveAttribute('max', '2025-06-30')
+    })
+
     it('shows each error from Rails next to its field and keeps what was typed', async () => {
       stubApi({
         'GET /api/v1/employees/7': () => Response.json(buildEmployee({ id: 7, salary_history: history })),
@@ -104,12 +130,15 @@ describe('EmployeePage', () => {
       const user = userEvent.setup()
       renderEmployeeRoute('/employees/7')
 
-      await user.type(await screen.findByLabelText(/^New salary/), '-5')
+      await user.type(await screen.findByLabelText(/^New salary/), '0')
       await user.click(screen.getByRole('button', { name: 'Record salary change' }))
 
       await waitFor(() => expect(screen.getByLabelText(/^New salary/)).toHaveAccessibleDescription(/must be greater than 0/))
       expect(screen.getByLabelText(/^Effective date/)).toHaveAccessibleDescription(/can't be in the future/)
-      expect(screen.getByLabelText(/^New salary/)).toHaveValue('-5')
+      expect(screen.getByLabelText(/^New salary/)).toHaveValue('0')
+      // A refused keystroke after that still says why.
+      await user.type(screen.getByLabelText(/^New salary/), '-')
+      expect(screen.getByLabelText(/^New salary/)).toHaveAccessibleDescription(/Use digits and one decimal point/)
       expect(rows()).toHaveLength(2)
     })
 
@@ -160,6 +189,13 @@ describe('EmployeePage', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Mark as leaver' })).not.toBeInTheDocument()
       expect(requestBody(fetchSpy, 'POST')).toEqual({ leaving: { left_on: '2025-06-30' } })
+    })
+
+    it('offers leaving dates up to today', async () => {
+      stubApi({ 'GET /api/v1/employees/7': () => Response.json(buildEmployee({ id: 7 })) })
+      const { dialog } = await openDialog()
+
+      expect(within(dialog).getByLabelText(/^Leaving date/)).toHaveAttribute('max', today())
     })
 
     it('shows the date error from Rails under the field and stays open', async () => {

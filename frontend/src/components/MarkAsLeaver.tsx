@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { employeeQueryKey, type Employee } from '../api/employees'
 import { markAsLeft } from '../api/leavings'
+import { today } from '../inputRules'
 
 // A button that opens a dialog asking for the leaving date. Rails checks the date; its error
 // shows under the field, and any other error above the buttons. The saved employee replaces
@@ -73,6 +74,7 @@ export function MarkAsLeaver({ employee }: { employee: Employee }) {
               label="Leaving date"
               description="On or after the hire date and the latest salary change, up to today"
               type="date"
+              max={today()}
               withAsterisk
               value={leftOn}
               onChange={(e) => setLeftOn(e.target.value)}

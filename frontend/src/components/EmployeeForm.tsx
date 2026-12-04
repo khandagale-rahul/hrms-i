@@ -5,6 +5,8 @@ import { Link, useNavigate } from 'react-router'
 import { ApiError, type FieldErrors } from '../api/client'
 import { employeeQueryKey, type Employee, type EmployeeDetails } from '../api/employees'
 import { fetchReferenceData } from '../api/referenceData'
+import { today } from '../inputRules'
+import { useDecimalInput } from '../useDecimalInput'
 
 type Props = {
   initialValues: EmployeeDetails
@@ -38,6 +40,7 @@ export function EmployeeForm({ initialValues, save, submitLabel, cancelTo }: Pro
     }
   }, [])
 
+  const salaryInput = useDecimalInput((value) => change('current_salary', value))
   const withSalary = initialValues.current_salary !== undefined
   const fields = Object.keys(initialValues)
   // Errors Rails returns for something the form has no field for, named after it
@@ -127,6 +130,7 @@ export function EmployeeForm({ initialValues, save, submitLabel, cancelTo }: Pro
             <TextInput
               label="Hire date"
               type="date"
+              max={today()}
               value={values.hire_date}
               onChange={(e) => change('hire_date', e.target.value)}
               {...fieldProps('hire_date')}
@@ -137,8 +141,9 @@ export function EmployeeForm({ initialValues, save, submitLabel, cancelTo }: Pro
                 description="Annual gross base salary"
                 inputMode="decimal"
                 value={values.current_salary}
-                onChange={(e) => change('current_salary', e.target.value)}
+                onChange={(e) => salaryInput.change(e.target.value)}
                 {...fieldProps('current_salary')}
+                error={salaryInput.hint ?? fieldProps('current_salary').error}
               />
             )}
           </SimpleGrid>

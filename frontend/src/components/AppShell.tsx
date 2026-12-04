@@ -1,12 +1,14 @@
 import { Anchor, Button, Container, Group, Text, Title } from '@mantine/core'
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { ApiError } from '../api/client'
 import { useAuth } from '../auth/context'
+import { ErrorBoundary } from './ErrorBoundary'
 
 // Layout for logged-in pages: header with the user and a logout button.
 export function AppShell() {
   const { user, logout } = useAuth()
+  const { pathname, search } = useLocation()
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState<string | null>(null)
 
@@ -50,7 +52,9 @@ export function AppShell() {
         </Group>
       </Group>
       <Container size="xl" py="lg" component="main">
-        <Outlet />
+        <ErrorBoundary resetKey={pathname + search}>
+          <Outlet />
+        </ErrorBoundary>
       </Container>
     </>
   )

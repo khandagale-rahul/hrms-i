@@ -20,6 +20,12 @@ RSpec.describe SalaryChanges::Record do
     expect(record(effective_on: Date.current.iso8601).call).to be(true)
   end
 
+  it "accepts today in Kolkata when it is still yesterday in UTC" do
+    travel_to(Time.utc(2026, 3, 1, 20, 0)) do
+      expect(record(effective_on: "2026-03-02").call).to be(true)
+    end
+  end
+
   it "keeps a newer current salary when the change is back-dated", :aggregate_failures do
     record(amount: "60000.00", effective_on: "2025-06-01").call
 

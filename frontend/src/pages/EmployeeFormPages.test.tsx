@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
+import { today } from '../inputRules'
 import { buildEmployee, referenceData } from '../test/fixtures'
 import { renderEmployeeRoute, requestBody } from '../test/employeeRoutes'
 import { stubApi } from '../test/stubApi'
@@ -57,6 +58,38 @@ describe('NewEmployeePage', () => {
     await choose(user, /^Country/, 'India')
 
     expect(screen.getByLabelText(/^Salary \(INR\)/)).toBeInTheDocument()
+  })
+
+  it('takes only a decimal amount, with up to two decimals, as the salary', async () => {
+    stubApi({ 'GET /api/v1/reference_data': referenceData() })
+    const user = userEvent.setup()
+    renderEmployeeRoute('/employees/new')
+
+    await user.type(screen.getByLabelText(/^Salary/), '54000.5')
+    expect(screen.getByLabelText(/^Salary/)).not.toHaveAccessibleDescription(/Use digits/)
+    await user.type(screen.getByLabelText(/^Salary/), ',05')
+
+    expect(screen.getByLabelText(/^Salary/)).toHaveValue('54000.50')
+    expect(screen.getByLabelText(/^Salary/)).toHaveAccessibleDescription(/Use digits and one decimal point/)
+  })
+
+  it('says why a pasted amount with a comma is refused', async () => {
+    stubApi({ 'GET /api/v1/reference_data': referenceData() })
+    const user = userEvent.setup()
+    renderEmployeeRoute('/employees/new')
+
+    await user.click(screen.getByLabelText(/^Salary/))
+    await user.paste('54,000.00')
+
+    expect(screen.getByLabelText(/^Salary/)).toHaveValue('')
+    expect(screen.getByLabelText(/^Salary/)).toHaveAccessibleDescription(/Use digits and one decimal point/)
+  })
+
+  it('offers hire dates up to today', () => {
+    stubApi({ 'GET /api/v1/reference_data': referenceData() })
+    renderEmployeeRoute('/employees/new')
+
+    expect(screen.getByLabelText(/^Hire date/)).toHaveAttribute('max', today())
   })
 
   it('shows each error from Rails next to its field', async () => {

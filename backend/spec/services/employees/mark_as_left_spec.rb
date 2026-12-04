@@ -20,6 +20,12 @@ RSpec.describe Employees::MarkAsLeft do
     expect(mark(left_on: "2024-03-01", on: create(:employee, hire_date: Date.new(2024, 3, 1))).call).to be(true)
   end
 
+  it "accepts today in Kolkata when it is still yesterday in UTC" do
+    travel_to(Time.utc(2026, 3, 1, 20, 0)) do
+      expect(mark(left_on: "2026-03-02").call).to be(true)
+    end
+  end
+
   it "accepts the date of the latest salary change" do
     create(:salary_change, employee:, amount: "55000.00", effective_on: Date.new(2025, 4, 1))
 

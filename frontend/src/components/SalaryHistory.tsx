@@ -5,6 +5,8 @@ import { ApiError, type FieldErrors } from '../api/client'
 import { employeeQueryKey, type Employee } from '../api/employees'
 import { recordSalaryChange, type SalaryChangeDetails } from '../api/salaryChanges'
 import { formatDate, formatMoney } from '../format'
+import { today } from '../inputRules'
+import { useDecimalInput } from '../useDecimalInput'
 
 const EMPTY: SalaryChangeDetails = { amount: '', effective_on: '' }
 
@@ -22,6 +24,8 @@ export function SalaryHistory({ employee }: { employee: Employee }) {
     setValues((current) => ({ ...current, [field]: value }))
   }
 
+  const amountInput = useDecimalInput((value) => change('amount', value))
+
   function fieldProps(field: keyof SalaryChangeDetails) {
     return { withAsterisk: true, error: fieldErrors[field]?.join(', ') }
   }
@@ -38,6 +42,7 @@ export function SalaryHistory({ employee }: { employee: Employee }) {
       queryClient.setQueryData(employeeQueryKey(employee.id), updated)
       void queryClient.invalidateQueries({ queryKey: ['employees'] })
       setValues(EMPTY)
+      amountInput.reset()
     } catch (e) {
       if (e instanceof ApiError && Object.keys(e.fieldErrors).length > 0) setFieldErrors(e.fieldErrors)
       else setError(e instanceof ApiError ? e.message : 'Could not reach the server. Try again.')
@@ -81,13 +86,15 @@ export function SalaryHistory({ employee }: { employee: Employee }) {
                 description="Annual gross base salary"
                 inputMode="decimal"
                 value={values.amount}
-                onChange={(e) => change('amount', e.target.value)}
+                onChange={(e) => amountInput.change(e.target.value)}
                 {...fieldProps('amount')}
+                error={amountInput.hint ?? fieldProps('amount').error}
               />
               <TextInput
                 label="Effective date"
                 description={`From the hire date up to ${employee.left_on ? `the leaving date (${formatDate(employee.left_on)})` : 'today'}`}
                 type="date"
+                max={employee.left_on ?? today()}
                 value={values.effective_on}
                 onChange={(e) => change('effective_on', e.target.value)}
                 {...fieldProps('effective_on')}

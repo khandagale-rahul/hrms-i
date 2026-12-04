@@ -56,6 +56,16 @@ RSpec.describe Employee, type: :model do
     expect(build(:employee, hire_date: Date.current)).to be_valid
   end
 
+  it "accepts a hire date of today in Kolkata while it is still yesterday in UTC" do
+    # 20:00 UTC on 1 March is 01:30 on 2 March in Kolkata.
+    travel_to(Time.utc(2026, 3, 1, 20, 0)) { expect(build(:employee, hire_date: Date.new(2026, 3, 2))).to be_valid }
+  end
+
+  it "rejects a hire date of tomorrow until midnight in Kolkata" do
+    # 18:00 UTC on 1 March is 23:30 on 1 March in Kolkata.
+    travel_to(Time.utc(2026, 3, 1, 18, 0)) { expect(build(:employee, hire_date: Date.new(2026, 3, 2))).not_to be_valid }
+  end
+
   it "requires a positive salary", :aggregate_failures do
     expect(build(:employee, current_salary: 0)).not_to be_valid
     expect(build(:employee, current_salary: -1)).not_to be_valid
