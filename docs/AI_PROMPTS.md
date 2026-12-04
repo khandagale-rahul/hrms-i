@@ -185,3 +185,53 @@ How AI tools were used to build this app. Each entry records the prompt, what ca
 **My decision:** Fixed CI as proposed. Chose the JSON-only rule: Rails returns 415 for non-JSON POST/PUT/PATCH/DELETE, and the React client always sends the header.
 
 **Lesson:** Reviewing docs against the code found real bugs, not only wording. An AI-suggested fix ("give the seed test defaults") can hide a second failure; ask what else the change touches.
+
+### M3 – Review my data model before coding
+
+**Prompt:** "Before M3, let's finalize the tables and draw a Mermaid diagram: users, employees, job titles, departments, countries, exchange rates against USD. Evaluate this and tell me what's wrong."
+
+**AI output:** It said `salary_changes` was missing, and that exchange rates belong to a currency, not a country (Germany, France and the Netherlands share one EUR rate). It also flagged that the plan had put reference data in a YAML file. It argued for tables anyway: foreign keys keep job titles consistent, and USD cost by department can join the rate in SQL. It proposed constraints (one salary change per employee per day, case-insensitive email) and pointed out a product trade-off: with fixed lists, HR can't add a job title from the app.
+
+**My decision:** Accepted. Rates are a column on `currencies` rather than an `exchange_rates` table, HR picks from fixed lists, and the change is recorded as a deviation with the diagram in `ARCHITECTURE.md`.
+
+**Lesson:** Asking "what's wrong with this" before writing migrations was cheaper than finding out in M9. Asking for the trade-off as a decision for me, not a fix, kept the product call mine.
+
+### M3 – An `employments` table for re-hiring
+
+**Prompt:** "I think we should have an employment table which manages joined_on, left_on and status, because an employee can leave, rejoin, be retained. Give me a better suggestion if you have one."
+
+**AI output:** It recommended against it for v1: re-hiring is listed as left out, every list, filter and insight query would need a join to the current employment, and validations would move from the employee to each employment. It described the later migration instead (fill `employments` from the current columns and keep them as a copy), and noted salary history already belongs to the employee.
+
+**My decision:** Left it out of v1, with the migration path recorded in the plan.
+
+**Lesson:** "Design for extensibility" doesn't mean building it now. A short, written path for adding something later is as good an answer to "how would you add X".
+
+### M3 – Real reference rates, not made-up ones
+
+**Prompt:** (part of the reference data step) Seed currencies with the ECB rates of 1 December 2026, as the requirements say.
+
+**AI output:** It fetched the rates from the ECB instead of filling in plausible numbers. When the ECB data API returned 503, it used the ECB's 90-day XML feed, converted the euro rates to USD per unit, and put the source and the arithmetic in comments next to each rate.
+
+**My decision:** Accepted.
+
+**Lesson:** For reference data, ask where the numbers come from. An AI that refuses to invent figures and shows its source makes the seed checkable.
+
+### M3 – Specs and reviews found real bugs
+
+**Prompt:** The usual loop: failing spec first, then code, then the code-review skill on the diff. Midway I added: "from now on only run max 2 rounds of reviews."
+
+**AI output:** Specs caught two false assumptions: PostgreSQL's `ON DELETE RESTRICT` error isn't mapped to `InvalidForeignKey` by Rails, and `insert_all` silently skips duplicates (`insert_all!` raises). The reviews found a case-insensitive validation without a matching index, a salary above the column's range that passed validation and then failed in the database (a 500), a page past the end with no way back, and a race where a late 401 from before re-login logged the user out again.
+
+**My decision:** Fixed the real findings and listed the rest with reasons. Capped reviews at two rounds per change: the third round of a step was finding the work planned for later milestones.
+
+**Lesson:** Reviews are most useful for the edges between parts (validation vs database, UI vs URL, two requests in flight). Limiting the rounds keeps review from re-opening decisions already made in the plan.
+
+### M3 – Mantine now or never
+
+**Prompt:** Asked to plan the React list page.
+
+**AI output:** Instead of choosing, it asked me: the plan names Mantine but nothing used it yet. Adding it now meant restyling the login page; skipping it meant hand-made selects, pagination and form errors in M4 and M5.
+
+**My decision:** Mantine now, with the login page and header restyled so the app is consistent.
+
+**Lesson:** When the plan and the code disagree, the AI should surface it as a decision. Making it early was cheaper than mixing two styles across milestones.

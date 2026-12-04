@@ -6,11 +6,14 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 
 **Live:** https://hrms.accruett.com
 
-> **Status:** M2 done: the app is behind a login. Employee data arrives in M3. See [progress](#progress).
+> **Status:** M3 done: HR logs in and sees all 10,000 employees, a page at a time. Search and filters arrive in M4. See [progress](#progress).
 
 ## Features
 
-- **Login:** the HR Manager logs in with email and password. Every API endpoint except the health check and login itself requires a session; the React app sends logged-out users to the login page. One seeded account, no sign-up or password reset (see [what's left out](docs/REQUIREMENTS.md#5-deliberately-left-out-and-why)).
+- **Login:** the HR Manager logs in with email and password. Every API endpoint except the health check and login itself requires a session; the React app sends logged-out users to the login page. If the session ends while the app is open, the next API call sends HR to login and back to the same page afterwards. One seeded account, no sign-up or password reset (see [what's left out](docs/REQUIREMENTS.md#5-deliberately-left-out-and-why)).
+- **Employee list:** all employees, 25 to a page, with code, name, job title, department, country, salary in the employee's local currency (e.g. £54,000.00, ¥10,580,000) and status (active or left). The page number is in the URL, so links, refresh and Back work.
+- **Demo data:** 10,000 realistic employees across 10 countries, 8 departments and 15 job titles, each with 1–3 salary changes. The seed is deterministic: the same data every time.
+- **Reference data:** countries, their currencies and fixed USD rates (ECB reference rates of 1 December 2026), departments and job titles live in database tables, so every employee points to a valid entry. See the [data model](docs/ARCHITECTURE.md).
 
 ## Docs
 
@@ -19,12 +22,13 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 | [Requirements](docs/REQUIREMENTS.md)        | Goal, scope, assumptions, what is deliberately left out and why        |
 | [Clarification Q&A](docs/QnA.md)            | Questions asked to the hiring team and their answers                   |
 | [Delivery plan](docs/plan.md)               | Milestones, architecture at a glance, definition of done, cut lines    |
+| [Architecture](docs/ARCHITECTURE.md)        | Data model diagram, table constraints and the decisions behind them    |
 | [AI prompt log](docs/AI_PROMPTS.md)         | How AI was used: prompts, decisions, and how prompting improved        |
 
 ## Stack
 
-- **Backend** (`backend/`): Ruby 4.0, Rails 8 API, PostgreSQL 17
-- **Frontend** (`frontend/`): React + TypeScript (Vite), Node 26
+- **Backend** (`backend/`): Ruby 4.0, Rails 8 API, PostgreSQL 17, Pagy for pagination
+- **Frontend** (`frontend/`): React + TypeScript (Vite), Node 26, Mantine (UI components), TanStack Query (API data)
 - **Deploy:** one service. Rails serves the built frontend, so it's one origin with no CORS.
 - **Tests:** RSpec, Vitest + Testing Library
 - **CI:** GitHub Actions: a backend job (RuboCop, Brakeman, bundler-audit, RSpec) and a frontend job (ESLint, Vitest, build)
@@ -55,7 +59,7 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 # Backend: API on http://localhost:3000
 cd backend
 bundle install
-bin/rails db:prepare   # creates the database and seeds the HR Manager login
+bin/rails db:prepare   # creates the database and seeds the HR Manager, reference data and 10,000 employees
 bin/rails server
 
 # Frontend: app on http://localhost:5173 (in a second terminal)
@@ -64,7 +68,9 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and log in as **hr@example.com** / **password** (the development seed's default). If `HR_MANAGER_EMAIL` / `HR_MANAGER_PASSWORD` are set in your shell, for example after sourcing `backend/.env` to deploy, the seed uses those instead. For a database that already existed before M2, run `bin/rails db:seed` once. Vite proxies `/api` to Rails, so the home page shows "API: ok" while Rails is running.
+Open http://localhost:5173 and log in as **hr@example.com** / **password** (the development seed's default). If `HR_MANAGER_EMAIL` / `HR_MANAGER_PASSWORD` are set in your shell, for example after sourcing `backend/.env` to deploy, the seed uses those instead. Vite proxies `/api` to Rails, and after logging in you land on the employee list.
+
+**Seed data:** `bin/rails db:seed` is safe to run again: reference data is upserted, and the 10,000 employees are only added when there are none. For a database created before M3, run it once. To start the data over, run `bin/rails db:seed:replant` (it empties every table, then seeds; employee codes continue from the previous numbers rather than restarting at EMP-00001).
 
 ### Tests and lint
 
@@ -124,22 +130,34 @@ bin/kamal setup    # first time: installs Docker, starts kamal-proxy and Postgre
 bin/kamal deploy   # every release after that
 ```
 
-The first boot against a new database runs the seed automatically (`db:prepare`). For a database that already exists, such as one created before M2, create the HR Manager login once (safe to run again; it won't change an existing user):
+The first boot against a new database runs the seed automatically (`db:prepare`). For a database that already exists, such as one created before M3, run the seed once. It adds the HR Manager login, the reference data and the 10,000 demo employees, and is safe to run again (it won't change an existing user or add employees twice):
 
 ```bash
 bin/kamal app exec "bin/rails db:seed"
 ```
 
-Then open `https://<your-domain>`, log in with `HR_MANAGER_EMAIL` / `HR_MANAGER_PASSWORD`, and the home page should show "API: ok".
+Then open `https://<your-domain>`, log in with `HR_MANAGER_EMAIL` / `HR_MANAGER_PASSWORD`, and the employee list should show 10,000 employees.
 
 Useful commands: `bin/kamal logs` (app logs), `bin/kamal console` (Rails console), `bin/kamal accessory logs db` (PostgreSQL logs).
+
+## Performance
+
+Goal: list and insight requests under ~300 ms with 10,000 employees. Measured on a development machine:
+
+| What                                            | Time                                      |
+| ----------------------------------------------- | ----------------------------------------- |
+| Seed 10,000 employees and 20,023 salary changes | ~1.2 s (bulk inserts in batches of 1,000) |
+| `GET /api/v1/employees` (25 rows)               | ~8 ms (first, middle and last page)       |
+| Next page in the browser                        | ~110 ms, including rendering              |
+
+The list runs a fixed number of SQL queries per page (a spec checks this). Status, salary, country, department and job title are indexed for M4's filters and sorting.
 
 ## Progress
 
 - [x] M0 – Requirements and plan
 - [x] M1 – Walking skeleton (CI + deploy)
 - [x] M2 – Authentication
-- [ ] M3 – Employee list and seed
+- [x] M3 – Employee list and seed
 - [ ] M4 – Search, filter, sort
 - [ ] M5 – Create and edit employee
 - [ ] M6 – Salary changes and history

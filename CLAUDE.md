@@ -9,11 +9,12 @@ Salary management app for an HR Manager (10,000 employees, several countries). I
 Read before starting work:
 - `docs/REQUIREMENTS.md`: scope and what is deliberately left out (don't add features outside it)
 - `docs/plan.md`: milestones, architecture, definition of done, and deviations so far. Find the current milestone in the README progress list.
+- `docs/ARCHITECTURE.md`: data model, table constraints and the decisions behind them. Read it before changing tables.
 
 ## Current status
 
-- **M1 (walking skeleton) and M2 (authentication) are done.** Live at https://hrms.accruett.com; CI is green.
-- **Next: M3 – Employee list and seed** (see `docs/plan.md`, including the 401 handling carried over from M2). Each milestone runs in a new session.
+- **M1 (walking skeleton), M2 (authentication) and M3 (employee list and seed) are done.** Live at https://hrms.accruett.com; CI is green.
+- **Next: M4 – Search, filter, sort** (see `docs/plan.md`). Each milestone runs in a new session.
 
 ## Layout
 
@@ -29,7 +30,7 @@ Read before starting work:
 - **Vertical slices.** Each milestone delivers one feature end to end (DB → API → UI).
 - **TDD.** Write the failing spec first, then make it pass, then refactor. Backend logic goes in POROs (query objects, services); keep controllers thin. React only displays data and the errors Rails returns.
 - **The user runs generators and makes all commits.** Give the commands; don't run `rails g`, `rails new`, `npm create` or `git commit` yourself.
-- **Code review after each change.** After the checks pass, run the `code-review` skill on the diff before handing over a commit message. Fix real findings (ask first if a fix is outside the approved plan), and list the ones deliberately left with a reason. Stop when a round finds only nits.
+- **Code review after each change.** After the checks pass, run the `code-review` skill on the diff before handing over a commit message. Fix real findings (ask first if a fix is outside the approved plan), and list the ones deliberately left with a reason. Stop when a round finds only nits, and after **2 rounds at most**: fix round 2's real findings, rerun the checks, and hand over without a third round.
 - **Small steps.** Stop at each commit point and hand over a commit message.
 - **Milestone end.** Update the docs below, update this file (status, conventions), and tell the user clearly that the milestone is complete.
 - **Keep instructions simple:** the plainest steps, no git history rewriting.
@@ -57,9 +58,14 @@ Read before starting work:
 - **Authentication:** API controllers inherit from `ApplicationController`, which requires login (cookie session, `Authentication` concern). Opt out only with `allow_unauthenticated_access`. A missing session gets `401 { error: "Not logged in" }`. `FrontendController` inherits from `ActionController::API` on purpose, outside the API stack. `Current.user` is the logged-in user.
 - **JSON only:** `ApplicationController` rejects POST/PUT/PATCH/DELETE without `Content-Type: application/json` (415). This is the CSRF defence, so don't loosen it. Request specs send `as: :json`; `src/api/client.ts` sets the header on every non-GET request.
 - **API errors:** Rails returns `{ error: "..." }` (or `{ errors: { field: [...] } }` for validation, from M5). React shows Rails' message as is; it writes its own text only when the network fails or the response is unusable.
-- **Frontend API calls:** go through `src/api/client.ts` (`getJson`, `postJson`, `deleteJson`; `ApiError` with status and Rails' message). One small module per resource (e.g. `src/api/session.ts`). Tests stub `fetch` with `stubApi` from `src/test/stubApi.ts` (keyed by `"METHOD /path"`).
-- **Frontend auth:** `useAuth()` (`src/auth/context.ts`) gives `user`, `login`, `logout`. New logged-in pages go as child routes under `RequireAuth` → `AppShell` in `App.tsx`.
-- **Seed:** `db/seeds.rb` is idempotent. The HR Manager comes from `HR_MANAGER_EMAIL` / `HR_MANAGER_PASSWORD` (dev default `hr@example.com` / `password`).
+- **Frontend API calls:** go through `src/api/client.ts` (`getJson`, `postJson`, `deleteJson`; `ApiError` with status and Rails' message). One small module per resource with its types (e.g. `src/api/employees.ts`). Data is fetched with TanStack Query (`useQuery`); the retry rule is in `src/queryClient.ts` (no retry on 4xx). Tests stub `fetch` with `stubApi` from `src/test/stubApi.ts` (keyed by `"METHOD /path?query"`, the exact URL) and build data with `src/test/fixtures.ts`.
+- **Frontend auth:** `useAuth()` (`src/auth/context.ts`) gives `user`, `login`, `logout`. New logged-in pages go as child routes under `RequireAuth` → `AppShell` in `App.tsx`. A 401 from any non-session call runs the `onUnauthorized` handler in `client.ts` once per session (a session generation counter ignores late 401s), which clears the user and the query cache.
+- **Frontend UI:** Mantine components (light theme), no custom CSS beyond `index.css`. List state such as the page lives in the URL (`useSearchParams`). Component tests render with `renderWithProviders` (`src/test/render.tsx`). Mantine adds " *" to required labels, so tests find inputs with `getByLabelText(/^Email/)`.
+- **Request specs:** `spec/support` is loaded by `rails_helper`; `log_in` (logs in through the session API) and `count_queries` are available in request specs.
+- **Seed:** `db/seeds.rb` is idempotent. The HR Manager comes from `HR_MANAGER_EMAIL` / `HR_MANAGER_PASSWORD` (dev default `hr@example.com` / `password`). Reference data (currencies with USD rates, countries, departments, job titles) is upserted from `db/seeds/reference_data.rb`; job titles map to departments in `lib/seeds/employees.rb`. `Seeds::Employees` (in `lib/seeds/`, autoloaded and specced) builds the 10,000 demo employees from a fixed random seed and as-of date and bulk-inserts them; `db/seeds/employees.rb` skips it when employees exist. Reset locally with `bin/rails db:seed:replant`.
+- **Data model:** reference data lives in tables with foreign keys, not config. Give every database rule a matching model validation (so bad input is a field error, never a 500), and back rules that must hold for bulk inserts with a database constraint. Uniqueness that ignores case uses a `lower(...)` index. Use the default foreign key (not `on_delete: :restrict`), so Rails raises `ActiveRecord::InvalidForeignKey`. The employee code is a generated column; don't write it.
+- **Money:** `decimal(12,2)` amounts, `decimal(20,10)` rates. The API sends amounts as two-decimal strings (`"54000.50"`); React formats them with `formatMoney` (`src/format.ts`) and never turns them into JS numbers. `filter_parameters` has `salary` (matching `current_salary`) and `amount`; silence SQL logging around bulk inserts of salaries.
+- **Lists:** controllers call `paginate(scope)` from `ApplicationController` (Pagy offset, 25 per page, `per_page` up to 100, `meta` with page details; an invalid `page` raises `InvalidPage` → 400). Eager-load what the serializer reads; request specs check the query count with `count_queries`. JSON shapes live in `app/serializers/` (plain Ruby, `as_json`).
 - **Checks before handing over:** backend `bundle exec rspec`, `bin/rubocop`, `bin/brakeman --no-pager --exit-on-warn`; frontend `npm test`, `npm run lint`, `npm run build`.
 - **Deploy:** from `backend/`: `set -a; source .env; set +a` then `bin/kamal deploy`. Boot runs `db:prepare`: migrations always, seeds only when it creates the database. For an existing database, seed with `bin/kamal app exec "bin/rails db:seed"`. The user runs deploys.
 

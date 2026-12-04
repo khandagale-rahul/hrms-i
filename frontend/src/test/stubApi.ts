@@ -1,4 +1,4 @@
-// Stubs fetch with canned responses keyed by "METHOD /path".
+// Stubs fetch with canned responses keyed by "METHOD /path?query" (the exact URL requested).
 // Each value is a function so every call gets a fresh Response.
 type Routes = Record<string, () => Response | Promise<Response>>
 

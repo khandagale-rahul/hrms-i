@@ -36,7 +36,7 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
 | M0  | Requirements and plan        | done   |
 | M1  | Walking skeleton             | done   |
 | M2  | Authentication               | done   |
-| M3  | Employee list and seed       | 1.5 h  |
+| M3  | Employee list and seed       | done   |
 | M4  | Search, filter, sort         | 1 h    |
 | M5  | Create and edit employee     | 1 h    |
 | M6  | Salary changes and history   | 1 h    |
@@ -114,7 +114,7 @@ Commits: `feat(auth): session login for HR manager` · `feat(ui): login page and
 - **Moved to M3:** sending the user back to login when any later API call returns 401 (a session that expires while the app is open). M3 brings the first data endpoints and TanStack Query, where this belongs.
 - **Not done (future work):** a retry button when the first session check fails ("Reload the page" for now); sessions don't expire on the server (the cookie is permanent until logout).
 
-### M3 – Employee list and seed
+### M3 – Employee list and seed ✅
 
 **Goal:** HR sees all 10,000 employees, a page at a time.
 
@@ -134,6 +134,22 @@ Commits: `feat: currency, country, department and job title reference data` · `
 
 - **Reference data in tables, not `config/compensation.yml`.** Countries, currencies (with their USD rate), departments and job titles are seeded tables with foreign keys from `employees`. Foreign keys keep values consistent, USD cost by department can join the rate in SQL, and filter dropdowns read small tables. HR picks departments and job titles from these fixed lists; managing them in the UI is left out of v1.
 - **Rate as a column on `currencies`**, not a separate `exchange_rates` table: v1 has one fixed rate per currency.
+- **No `employments` table** for leaving and re-joining. Re-hiring is out of scope, and a table of employment periods would add a join to every list, filter and insight query. Adding it later is one migration: create `employments` from each employee's `hire_date`, `left_on` and `status`, and keep those columns on `employees` as a copy of the latest employment (like `current_salary`). Salary history already belongs to the employee, so it carries across a re-hire.
+
+**Result:** HR logs in and sees all 10,000 seeded employees, 25 to a page, with salaries in local currency. The seed loads 10,000 employees and 20,023 salary changes in about 1.2 s, and the list API answers in about 8 ms per page locally (first, middle or last page). An API call that returns 401 sends the user to login and back to the same page afterwards.
+
+**Deviations (during the milestone):**
+
+- **The employee code is a stored generated column** built from `id` (`EMP-00001`, wider past 99,999), not a separate sequence with a column default. A custom sequence isn't recorded in `schema.rb`, and CI builds the test database with `db:schema:load`. The generated column is recorded, needs no locking, and bulk inserts get codes too.
+- **Foreign keys use the PostgreSQL default**, not `on_delete: :restrict`. Both block deleting a referenced row, but Rails raises a restrict violation as a generic `StatementInvalid` instead of `ActiveRecord::InvalidForeignKey`. A spec caught this.
+- **Case-insensitive uniqueness in the database too:** department and job title names and employee emails have unique indexes on `lower(...)`, matching the model validations. The leaving date has a check constraint (not before the hire date) with a matching validation, so bad input is a field error rather than a 500.
+- **Salary amounts filtered from logs in M3**, not M11: `salary` (which also matches `current_salary`) and `amount` are in `filter_parameters`, and the seed silences SQL logging because bulk inserts write values into the SQL text.
+- **An invalid `?page=` returns 400.** Pagy 43 quietly treats a bad page as page 1, so `ApplicationController#paginate` checks it and `rescue_from` returns the error. A page past the end returns an empty list with the page details.
+- **Salaries cross the API as two-decimal strings** (`"54000.50"`). The UI formats the string with `Intl.NumberFormat` and never converts it to a JS number.
+- **Mantine, light theme only.** Following the system's dark mode without a flash needs an extra script in `index.html`; left for later. The login page and header were restyled with Mantine, and the placeholder home page and its health call were removed (the health endpoint stays for uptime checks).
+- **401 handling counts sessions.** Each request remembers the session it was sent in, so a late 401 from before a new login can't log the user out again. Code review found this race.
+- **Deferred to the milestones that own them:** salary change dates between the hire date and today (M6), leaving dates not in the future (M7), and keeping `current_salary` in step with the latest salary change through services (M5, M6; the seed already does). "Today" is the server's UTC date, so a same-day hire entered early in the morning east of UTC can be rejected as "in the future"; noted for M11.
+- **Extra commit:** `docs: data model and architecture diagram` (`ARCHITECTURE.md`), before the M3 code.
 
 ### M4 – Search, filter, sort
 
@@ -194,10 +210,11 @@ Commits: `feat: employee CSV export` · `feat(ui): export button`
 
 ### M11 – Polish, docs, demo
 
-- Check timings against the ~300 ms goal and add any missing index; filter salary params out of logs
+- Check timings against the ~300 ms goal and add any missing index (salary params are already filtered from logs since M3)
 - Empty and error states in the UI
 - README final pass: features, architecture, trade-offs, performance notes, how AI was used (link to `AI_PROMPTS.md`)
 - `docs/ARCHITECTURE.md`: add the request flow and deployment next to the data model
+- Time zone for "today" in date validations (see M3 deviations)
 - Record the demo video and link it in the README
 
 Commits: `perf: ...` · `chore: ui empty and error states` · `docs: architecture and trade-offs` · `docs: demo link`
