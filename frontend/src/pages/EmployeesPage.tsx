@@ -18,10 +18,11 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
-import { fetchEmployees, LIST_PARAMS, type Employee, type ListParams } from '../api/employees'
+import { downloadEmployeesCsv, fetchEmployees, LIST_PARAMS, type Employee, type ListParams } from '../api/employees'
 import { fetchReferenceData } from '../api/referenceData'
 import { StatusBadge } from '../components/StatusBadge'
 import { formatMoney } from '../format'
+import { saveFile } from '../saveFile'
 
 const paginationLabels = { first: 'First page', previous: 'Previous page', next: 'Next page', last: 'Last page' }
 
@@ -31,6 +32,7 @@ export function EmployeesPage() {
   const listParams = listParamsFrom(searchParams)
   const { q, country_id, department_id, job_title_id, status } = listParams
   const filtered = Boolean(q || country_id || department_id || job_title_id || status)
+  const [exportError, setExportError] = useState<string | null>(null)
 
   const { data, error, isPending, isPlaceholderData } = useQuery({
     queryKey: ['employees', { page, ...listParams }],
@@ -67,10 +69,18 @@ export function EmployeesPage() {
     <Stack>
       <Group justify="space-between">
         <Title order={2}>Employees</Title>
-        <Button component={Link} to="/employees/new">
-          Add employee
-        </Button>
+        <Group gap="sm">
+          <ExportCsvButton params={listParams} onError={setExportError} />
+          <Button component={Link} to="/employees/new">
+            Add employee
+          </Button>
+        </Group>
       </Group>
+      {exportError && (
+        <Alert color="red" title="Could not export employees" withCloseButton onClose={() => setExportError(null)}>
+          {exportError}
+        </Alert>
+      )}
       <ListFilters params={listParams} filtered={filtered} onChange={updateList} />
       {isPending && (
         <Group role="status" gap="xs">
@@ -313,4 +323,29 @@ function listParamsFrom(searchParams: URLSearchParams): ListParams {
     if (value) params[key] = value
   }
   return params
+}
+
+// Downloads every employee matching the list (all pages) as a CSV, through the API client
+// so a 401 ends the session and Rails' error message shows here.
+function ExportCsvButton({ params, onError }: { params: ListParams; onError: (message: string | null) => void }) {
+  const [exporting, setExporting] = useState(false)
+
+  async function exportCsv() {
+    setExporting(true)
+    onError(null)
+    try {
+      const file = await downloadEmployeesCsv(params)
+      saveFile(file.blob, file.filename ?? 'employees.csv')
+    } catch (e) {
+      onError(e instanceof ApiError ? e.message : 'Could not reach the server. Try again.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  return (
+    <Button variant="default" onClick={exportCsv} loading={exporting}>
+      Export CSV
+    </Button>
+  )
 }

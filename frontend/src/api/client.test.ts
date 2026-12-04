@@ -1,4 +1,4 @@
-import { ApiError, deleteJson, getJson, onUnauthorized, patchJson, postJson } from './client'
+import { ApiError, deleteJson, getFile, getJson, onUnauthorized, patchJson, postJson } from './client'
 import { stubApi } from '../test/stubApi'
 
 describe('api client', () => {
@@ -178,5 +178,47 @@ describe('onUnauthorized', () => {
 
     await expect(getJson('/api/v1/employees')).rejects.toMatchObject({ status: 401 })
     expect(handler).not.toHaveBeenCalled()
+  })
+})
+
+describe('getFile', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('returns the body and the filename the server gives', async () => {
+    stubApi({
+      'GET /api/x.csv': () =>
+        new Response('a,b\n', {
+          headers: { 'Content-Disposition': `attachment; filename="employees-2026-12-04.csv"; filename*=UTF-8''employees-2026-12-04.csv` },
+        }),
+    })
+
+    const file = await getFile('/api/x.csv')
+
+    expect(file.filename).toBe('employees-2026-12-04.csv')
+    await expect(file.blob.text()).resolves.toBe('a,b\n')
+  })
+
+  it('has no filename when the server gives none', async () => {
+    stubApi({ 'GET /api/x.csv': () => new Response('a,b\n') })
+
+    await expect(getFile('/api/x.csv')).resolves.toMatchObject({ filename: null })
+  })
+
+  it('raises ApiError with the server message, like the JSON calls', async () => {
+    stubApi({ 'GET /api/x.csv': () => Response.json({ error: 'Something broke' }, { status: 500 }) })
+
+    await expect(getFile('/api/x.csv')).rejects.toMatchObject({ status: 500, message: 'Something broke' })
+  })
+
+  it('ends the session on 401', async () => {
+    stubApi({ 'GET /api/x.csv': () => Response.json({ error: 'Not logged in' }, { status: 401 }) })
+    const handler = vi.fn()
+    const unsubscribe = onUnauthorized(handler)
+
+    await expect(getFile('/api/x.csv')).rejects.toMatchObject({ status: 401 })
+    expect(handler).toHaveBeenCalledOnce()
+    unsubscribe()
   })
 })

@@ -81,6 +81,57 @@ describe('EmployeesPage', () => {
     expect(screen.getByRole('link', { name: 'Add employee' })).toHaveAttribute('href', '/employees/new')
   })
 
+  describe('Export CSV', () => {
+    const listRoute = '/employees?page=2&q=ana&country_id=2&sort=name&direction=desc'
+    const csvKey = 'GET /api/v1/employees.csv?q=ana&country_id=2&sort=name&direction=desc'
+    const listStub = {
+      'GET /api/v1/employees?page=2&q=ana&country_id=2&sort=name&direction=desc': employeesPage([buildEmployee()]),
+    }
+    const csvFile = () =>
+      new Response('Employee code\n', { headers: { 'Content-Disposition': 'attachment; filename="employees-2026-12-04.csv"' } })
+
+    // jsdom can't save files: record what would be saved instead.
+    function captureSaves() {
+      const saved: string[] = []
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:csv')
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        saved.push(`${this.download} ${this.href}`)
+      })
+      return saved
+    }
+
+    it('downloads the list with its search, filters and sort, not the page, under the server’s filename', async () => {
+      stubPage({ ...listStub, [csvKey]: csvFile })
+      const saved = captureSaves()
+      renderPage(listRoute)
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Export CSV' }))
+
+      await vi.waitFor(() => expect(saved).toEqual(['employees-2026-12-04.csv blob:csv']))
+    })
+
+    it('shows that it is working while the file is built', async () => {
+      stubPage({ ...listStub, [csvKey]: () => new Promise<Response>(() => {}) })
+      renderPage(listRoute)
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Export CSV' }))
+
+      expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled()
+    })
+
+    it('shows Rails’ message and saves nothing when the export fails', async () => {
+      stubPage({ ...listStub, [csvKey]: () => Response.json({ error: 'Something broke' }, { status: 500 }) })
+      const saved = captureSaves()
+      renderPage(listRoute)
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Export CSV' }))
+
+      expect(await screen.findByText('Something broke')).toBeInTheDocument()
+      expect(saved).toEqual([])
+    })
+  })
+
   it('shows the total and the current page', async () => {
     stubPage({
       'GET /api/v1/employees?page=1': employeesPage([buildEmployee()], { total_count: 10000, total_pages: 400 }),

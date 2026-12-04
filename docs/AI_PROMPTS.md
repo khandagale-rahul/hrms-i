@@ -356,3 +356,13 @@ How AI tools were used to build this app. Each entry records the prompt, what ca
 
 **Lesson:** When new code does what existing code already does, ask for the existing shape. A smaller diff against code I already understand is easier to review and to explain than a "better" rewrite.
 
+### M10 – Asked to stream, then decided not to
+
+**Prompt:** "Let start milestone m10, plan to do it in <=2 commits, limit code reviews to max 2." Mid-milestone: "will csv downloaded in stream?", then "stream it", and after seeing the plan: "don't do it, just mention in doc that why stream was not implemented."
+
+**AI output:** The plan served the CSV from the list's own URL (`/api/v1/employees.csv`), so the export reuses the same search and can't drift from the list, with a plain download link in React. `respond_to` isn't available in API controllers, so it branched on the format instead. Asked about streaming, it explained the export is built in memory (~0.5 s, 1.2 MB for 10,000 rows) and recommended keeping it. When I chose streaming it planned it first: offset batches to keep the list's sort, an `each` body, and the costs (a truncated file on a late error, rows skipped or repeated if data changes mid-download, proxies that may buffer anyway). Review round 1 found that the BOM had been written as an invisible literal character, which a spec couldn't catch if it were stripped. Round 2 found that the plain `<a download>` button bypassed the API client: an expired session or a server error was saved as the "CSV", with no message and no logout. I had accepted that trade-off in the plan; the review showed what it looked like to the user.
+
+**My decision:** Kept the in-memory export and recorded why streaming was left out (plan.md, M10). Fixed the BOM (`"\uFEFF"`). Chose to download through the client (`getFile`, a loading state, Rails' message in an alert) over documenting the link's limits. Left the other review nits: more escape characters, a shared money formatter, `no-store` caching, and disabling the button when nothing matches (the header-only file is still a valid answer).
+
+**Lesson:** Asking for a plan before the change made the costs of streaming visible before any code was written. At this scale they outweighed the gain, so the right outcome was a written trade-off, not code.
+

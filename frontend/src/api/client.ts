@@ -30,7 +30,8 @@ export function onUnauthorized(handler: () => void): () => void {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+// Sends the request and raises ApiError for any non-2xx response (running the 401 handler).
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const generation = sessionGeneration
   const isSessionCall = path.split('?')[0] === SESSION_PATH
   const headers: Record<string, string> = { Accept: 'application/json' }
@@ -55,6 +56,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   // Logging in starts a new session.
   if (isSessionCall && method === 'POST') sessionGeneration++
 
+  return response
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await send(method, path, body)
   if (response.status === 204) return undefined as T
 
   try {
@@ -104,4 +110,14 @@ export function patchJson<T>(path: string, body: unknown): Promise<T> {
 
 export function deleteJson(path: string): Promise<void> {
   return request<void>('DELETE', path)
+}
+
+/** A file the server sent, with the filename from its Content-Disposition header (null if none). */
+export type DownloadedFile = { blob: Blob; filename: string | null }
+
+/** Downloads a file (e.g. a CSV). Errors and 401s are handled as for the JSON calls. */
+export async function getFile(path: string): Promise<DownloadedFile> {
+  const response = await send('GET', path)
+  const filename = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ?? null
+  return { blob: await response.blob(), filename }
 }

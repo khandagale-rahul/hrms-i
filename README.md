@@ -6,7 +6,7 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 
 **Live:** https://hrms.accruett.com
 
-> **Status:** M9 done: HR adds, views and edits employees, records salary changes, sees each employee's salary history, marks leavers, sees what a country pays, compares pay across countries in USD and sees the salary cost by country and department. CSV export arrives in M10. See [progress](#progress).
+> **Status:** M10 done: HR adds, views and edits employees, records salary changes, sees each employee's salary history, marks leavers, sees what a country pays, compares pay across countries in USD, sees the salary cost by country and department, and exports the list as CSV. M11 (polish and demo) is next. See [progress](#progress).
 
 ## Features
 
@@ -20,6 +20,7 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 - **Pay in a country (Insights):** pick a country and optionally a job title to see the headcount and the min, 25th percentile, median, average, 75th percentile and max of current salaries, for active employees, in local currency and in USD, with the rate and its date. Groups of fewer than 5 are flagged, so their figures are read with care. Figures are worked out in the database in exact decimals (never floats); the choice is in the URL, so a link shows the same figures.
 - **Compare countries (Insights):** the same figures for every country side by side in USD, optionally for one job title, highest median first, each with its rate. Countries with nobody active in the group are left out; small groups are flagged.
 - **Cost (Insights):** headcount and annual salary cost of active employees by country (local currency and USD) and by department (USD), with the total. Each salary converts at its country's rate; totals are summed exactly and rounded to the cent once, so a column of rounded rows can differ from the total by a few cents (the page says so).
+- **CSV export:** an "Export CSV" button on the employee list downloads every employee matching the current search, filters and sort (all pages, not just the one shown) as `employees-YYYY-MM-DD.csv`. It has the code, name, email, country, department, job title, currency, salary (two decimals, local currency), status, hire date and leaving date. The file starts with a UTF-8 byte order mark so Excel shows accented names correctly, and text starting with `=`, `+`, `-`, `@`, tab or carriage return gets a leading apostrophe so a spreadsheet can't run it as a formula.
 - **Demo data:** 10,000 realistic employees across 10 countries, 8 departments and 15 job titles, each with 1–3 salary changes. The seed is deterministic: the same data every time.
 - **Reference data:** countries, their currencies and fixed USD rates (ECB reference rates of 1 December 2026), departments and job titles live in database tables, so every employee points to a valid entry. See the [data model](docs/ARCHITECTURE.md).
 
@@ -163,7 +164,10 @@ Goal: list and insight requests under ~300 ms with 10,000 employees. Measured on
 | `GET /api/v1/reference_data`                    | ~7 ms                                     |
 | Pay in a country: SQL for the largest (2,793)   | ~1 ms (~0.4 ms narrowed to a job title)   |
 | Compare countries / cost breakdown (8,996 active) | ~1 ms / ~1.5 ms (one SQL query each)    |
+| CSV export of all 10,000 employees (1.2 MB)     | ~0.5 s to build, in memory                |
 | Next page in the browser                        | ~110 ms, including rendering              |
+
+The CSV export is a file download rather than a page request, so it sits outside the ~300 ms goal; it is built in memory and not streamed (see the [M10 notes](docs/plan.md#m10--csv-export-)).
 
 The list runs a fixed number of SQL queries per page, for every sort (specs check this). Status, salary, country, department and job title are indexed. The name/code search (`ILIKE '%…%'`) and the USD salary sort scan the 10,000 rows, which takes milliseconds; a trigram index is the next step if the table grows by orders of magnitude.
 
@@ -179,7 +183,7 @@ The list runs a fixed number of SQL queries per page, for every sort (specs chec
 - [x] M7 – Mark as leaver
 - [x] M8 – Insights: pay in a country
 - [x] M9 – Insights: cross-country and cost
-- [ ] M10 – CSV export
+- [x] M10 – CSV export
 - [ ] M11 – Polish, docs, demo
 
 Features, setup notes and a demo video are added as each milestone lands.

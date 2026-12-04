@@ -1,4 +1,4 @@
-import { getJson, patchJson, postJson } from './client'
+import { getFile, getJson, patchJson, postJson, type DownloadedFile } from './client'
 
 export type Employee = {
   id: number
@@ -39,12 +39,26 @@ export type ListParams = Partial<Record<(typeof LIST_PARAMS)[number], string>>
 
 // The query string always starts with the page, then the params that are set, in LIST_PARAMS order.
 export function fetchEmployees(page: number, params: ListParams = {}): Promise<EmployeesPage> {
-  const query = new URLSearchParams({ page: String(page) })
+  return getJson<EmployeesPage>(`/api/v1/employees?${listQuery(params, { page: String(page) })}`)
+}
+
+/** Every employee matching the list's search, filters and sort, as a CSV download (not one page). */
+export function employeesCsvUrl(params: ListParams): string {
+  const query = listQuery(params).toString()
+  return query ? `/api/v1/employees.csv?${query}` : '/api/v1/employees.csv'
+}
+
+export function downloadEmployeesCsv(params: ListParams): Promise<DownloadedFile> {
+  return getFile(employeesCsvUrl(params))
+}
+
+function listQuery(params: ListParams, start: Record<string, string> = {}): URLSearchParams {
+  const query = new URLSearchParams(start)
   for (const key of LIST_PARAMS) {
     const value = params[key]
     if (value) query.set(key, value)
   }
-  return getJson<EmployeesPage>(`/api/v1/employees?${query}`)
+  return query
 }
 
 /** What the employee form sends. Ids and amounts stay strings; Rails validates and converts them. */

@@ -43,8 +43,8 @@ Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-ass
 | M7  | Mark as leaver                | 0.5 h  | done   |
 | M8  | Insights: pay in a country    | 1 h    | done   |
 | M9  | Insights: cross-country, cost | 1 h    | done   |
-| M10 | CSV export                    | 0.5 h  | next   |
-| M11 | Polish, docs, demo            | 1 h    | todo   |
+| M10 | CSV export                    | 0.5 h  | done   |
+| M11 | Polish, docs, demo            | 1 h    | next   |
 
 Total ≈ 10.5 h. If time runs short, cut in this order: M10 → M9 cost-by-department → M7 (and move each cut item into "left out" in REQUIREMENTS.md).
 
@@ -281,13 +281,28 @@ Commits: `feat: country comparison insight` · `feat: cost breakdown insight` ·
 - **Rates sit on the country rows.** The total and department costs mix currencies, so they carry no single rate; the page points to the per-country rates and their date.
 - **Small groups are flagged, not hidden,** as in M8: a country with one person in a job title shows that salary, which the HR Manager can see anyway.
 
-### M10 – CSV export
+### M10 – CSV export ✅
 
 - `EmployeeCsv` reuses `Employees::Search`, so the export equals the filtered list; cells starting with `= + - @` are escaped
 - Specs for the columns, filter parity and formula injection
 - React: "Export CSV" button that passes the current filters
 
 Commits: `feat: employee CSV export` · `feat(ui): export button`
+
+**Result:** `GET /api/v1/employees.csv` takes the list's query params and returns every matching employee, in the list's order, as `employees-YYYY-MM-DD.csv`. The employee list has an "Export CSV" button that downloads it with the current search, filters and sort. All 10,000 employees export in ~0.5 s (1.2 MB).
+
+**Deviations:**
+
+- **Same URL as the list, in CSV format,** not a separate `export` route. The controller branches on `request.format.csv?` instead of `respond_to`: API controllers don't include `MimeResponds`, and adding it would turn requests without an `Accept` header into 406s. The JSON list is unchanged.
+- **Cells starting with tab and carriage return are escaped too**, as the OWASP CSV-injection guidance lists them. A UTF-8 byte order mark makes Excel read accented names correctly.
+- **`EmployeeCsv` lives in `app/serializers/`**, next to `EmployeeSerializer`: it is another shape of the same data.
+- **The button downloads through the API client, not a plain link** (review finding). The first version was an `<a download>`: on an expired session or a server error the browser saved the error body as the CSV and the app didn't notice. Now `getFile` in `client.ts` shares the JSON calls' error handling (a 401 ends the session, Rails' message shows in an alert), the button shows a loading state while the file is built, and the blob is saved under the server's filename.
+- **Not streamed (decided).** The file is built in memory and sent with `send_data`. Streaming was considered and dropped:
+  - At 10,000 rows the file is 1.2 MB and takes ~0.5 s, so memory and time are not a problem.
+  - Streaming only saves memory if rows are read in batches, and `find_each` / `in_batches` force id order, which breaks "same sort as the list". Keeping the sort needs offset or keyset batching over the search order, which can skip or repeat a row if employees change during the download.
+  - Once a stream starts the 200 is sent, so an error halfway gives a truncated file that looks complete; today an error is a proper error response.
+  - kamal-proxy and Thruster may buffer the response anyway.
+  - If headcount grows by an order of magnitude, the next step is a background job that writes the file and offers a download link, rather than streaming inside the request.
 
 ### M11 – Polish, docs, demo
 
