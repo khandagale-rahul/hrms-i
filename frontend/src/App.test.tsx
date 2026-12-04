@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
-import { buildEmployee, employeesPage } from './test/fixtures'
+import { buildEmployee, employeesPage, referenceData } from './test/fixtures'
 import { renderWithProviders } from './test/render'
 import { stubApi, unauthorized } from './test/stubApi'
 
@@ -49,6 +49,7 @@ describe('App', () => {
         'GET /api/v1/session': () => new Response(null, { status: 500 }),
         'POST /api/v1/session': () => Response.json(hr, { status: 201 }),
         'GET /api/v1/employees?page=1': employees,
+        'GET /api/v1/reference_data': referenceData(),
       })
       renderApp('/login')
 
@@ -63,6 +64,7 @@ describe('App', () => {
         'GET /api/v1/session': unauthorized,
         'POST /api/v1/session': () => Response.json(hr, { status: 201 }),
         'GET /api/v1/employees?page=1': employees,
+        'GET /api/v1/reference_data': referenceData(),
       })
       renderApp('/')
 
@@ -99,6 +101,7 @@ describe('App', () => {
       stubApi({
         'GET /api/v1/session': () => Response.json(hr),
         'GET /api/v1/employees?page=1': employees,
+        'GET /api/v1/reference_data': referenceData(),
       })
 
       renderApp('/')
@@ -112,6 +115,7 @@ describe('App', () => {
       stubApi({
         'GET /api/v1/session': () => Response.json(hr),
         'GET /api/v1/employees?page=1': unauthorized,
+        'GET /api/v1/reference_data': referenceData(),
       })
 
       renderApp('/employees')
@@ -123,6 +127,7 @@ describe('App', () => {
       stubApi({
         'GET /api/v1/session': () => Response.json(hr),
         'GET /api/v1/employees?page=1': employees,
+        'GET /api/v1/reference_data': referenceData(),
       })
 
       renderApp('/login')
@@ -134,6 +139,7 @@ describe('App', () => {
       stubApi({
         'GET /api/v1/session': () => Response.json(hr),
         'GET /api/v1/employees?page=1': employees,
+        'GET /api/v1/reference_data': referenceData(),
         'DELETE /api/v1/session': () => new Response(null, { status: 204 }),
       })
       renderApp('/')
@@ -147,6 +153,7 @@ describe('App', () => {
       stubApi({
         'GET /api/v1/session': () => Response.json(hr),
         'GET /api/v1/employees?page=1': employees,
+        'GET /api/v1/reference_data': referenceData(),
         'DELETE /api/v1/session': unauthorized,
       })
       renderApp('/')
@@ -160,6 +167,7 @@ describe('App', () => {
       stubApi({
         'GET /api/v1/session': () => Response.json(hr),
         'GET /api/v1/employees?page=1': employees,
+        'GET /api/v1/reference_data': referenceData(),
         'DELETE /api/v1/session': () => new Promise<Response>(() => {}),
       })
       renderApp('/')
@@ -174,6 +182,7 @@ describe('App', () => {
       stubApi({
         'GET /api/v1/session': () => Response.json(hr),
         'GET /api/v1/employees?page=1': employees,
+        'GET /api/v1/reference_data': referenceData(),
         'DELETE /api/v1/session': () =>
           Response.json({ error: 'Something went wrong' }, { status: 500 }),
       })

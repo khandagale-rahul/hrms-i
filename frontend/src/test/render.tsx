@@ -8,7 +8,7 @@ import { AppProviders } from '../AppProviders'
 export function renderWithProviders(ui: ReactNode, { route = '/' }: { route?: string } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <AppProviders queryClient={queryClient}>
+    <AppProviders queryClient={queryClient} mantineEnv="test">
       <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
     </AppProviders>,
   )

@@ -21,6 +21,17 @@ export type EmployeesPage = {
   meta: { page: number; per_page: number; total_count: number; total_pages: number }
 }
 
-export function fetchEmployees(page: number): Promise<EmployeesPage> {
-  return getJson<EmployeesPage>(`/api/v1/employees?page=${page}`)
+/** The list's search, filters and sort, as the API (and the page URL) name them. */
+export const LIST_PARAMS = ['q', 'country_id', 'department_id', 'job_title_id', 'status', 'sort', 'direction'] as const
+
+export type ListParams = Partial<Record<(typeof LIST_PARAMS)[number], string>>
+
+// The query string always starts with the page, then the params that are set, in LIST_PARAMS order.
+export function fetchEmployees(page: number, params: ListParams = {}): Promise<EmployeesPage> {
+  const query = new URLSearchParams({ page: String(page) })
+  for (const key of LIST_PARAMS) {
+    const value = params[key]
+    if (value) query.set(key, value)
+  }
+  return getJson<EmployeesPage>(`/api/v1/employees?${query}`)
 }

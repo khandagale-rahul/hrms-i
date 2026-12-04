@@ -1,4 +1,5 @@
 import type { Employee, EmployeesPage } from '../api/employees'
+import type { ReferenceData } from '../api/referenceData'
 
 let nextId = 1
 
@@ -29,5 +30,21 @@ export function employeesPage(
     Response.json({
       employees,
       meta: { page: 1, per_page: 25, total_count: employees.length, total_pages: 1, ...meta },
+    })
+}
+
+export function referenceData(overrides: Partial<ReferenceData> = {}): () => Response {
+  return () =>
+    Response.json({
+      countries: [
+        { id: 1, code: 'IN', name: 'India', currency: 'INR' },
+        { id: 2, code: 'GB', name: 'United Kingdom', currency: 'GBP' },
+      ],
+      departments: [
+        { id: 3, name: 'Engineering' },
+        { id: 4, name: 'Sales' },
+      ],
+      job_titles: [{ id: 5, name: 'Software Engineer' }],
+      ...overrides,
     })
 }
