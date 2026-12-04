@@ -1,0 +1,170 @@
+# Delivery Plan (v1)
+
+Scope comes from [REQUIREMENTS.md](REQUIREMENTS.md). Time box: **1 day**, AI-assisted.
+
+## How we work
+
+- **Vertical slices.** After the skeleton, each milestone delivers one feature end to end (DB → API → UI) that the HR Manager can use.
+- **TDD.** Backend first in every slice: a failing spec, then code to pass it, then a refactor. React gets a few component tests for behaviour, not markup.
+- **Small commits.** One slice is usually 2–4 commits (model → endpoint → UI → docs). Every commit leaves CI green.
+- **Definition of done for every milestone:**
+  1. Specs pass and lint is clean (locally and in CI).
+  2. The feature works in the browser against seeded data.
+  3. `README.md` is updated for what now exists (features, setup, decisions).
+  4. `docs/AI_PROMPTS.md` gains an entry for the milestone's key prompts.
+  5. Deployed (from M1 on, every milestone is pushed and live).
+
+## Architecture at a glance
+
+- **Rails 8 + PostgreSQL.** JSON endpoints under `/api/v1`. Rails serves the React build (via `vite_rails`), so the app is one service on one origin.
+- **Data model**
+  - `employees`: `employee_code` (unique, `EMP-00001`), `full_name`, `email` (unique), `job_title`, `department`, `country_code`, `hire_date`, `status` (active/left), `left_on`, `current_salary` (decimal 12,2)
+  - `salary_changes`: `employee_id`, `amount` (decimal 12,2), `effective_on`
+  - `current_salary` is a denormalised copy of the latest salary change, kept in step inside one transaction, so the list can filter and sort without a join.
+- **Reference data in config, not tables:** countries → currency, and currency → USD rate with its "as of" date (`config/compensation.yml`), read through a small `Country` / `ExchangeRates` object.
+- **Logic lives in POROs:** `Insights::*` query objects (SQL aggregation, `percentile_cont`), `SalaryChanges::Record`, `Employees::MarkAsLeft`, `EmployeeCsv`. Controllers stay thin.
+- **Frontend:** React + TypeScript + Vite, TanStack Query, React Router, Mantine. Four screens: login, employee list, employee detail/edit, insights.
+- **Testing:** RSpec (models, services, request specs) and Vitest + Testing Library.
+
+## Milestones
+
+| #   | Milestone                    | Budget |
+| --- | ---------------------------- | ------ |
+| M0  | Requirements and plan        | done   |
+| M1  | Walking skeleton             | 1.5 h  |
+| M2  | Authentication               | 0.5 h  |
+| M3  | Employee list and seed       | 1.5 h  |
+| M4  | Search, filter, sort         | 1 h    |
+| M5  | Create and edit employee     | 1 h    |
+| M6  | Salary changes and history   | 1 h    |
+| M7  | Mark as leaver               | 0.5 h  |
+| M8  | Insights: pay in a country   | 1 h    |
+| M9  | Insights: cross-country, cost| 1 h    |
+| M10 | CSV export                   | 0.5 h  |
+| M11 | Polish, docs, demo           | 1 h    |
+
+Total ≈ 10.5 h. If time runs short, cut in this order: M10 → M9 cost-by-department → M7 (and move each cut item into "left out" in REQUIREMENTS.md).
+
+---
+
+### M0 – Requirements and plan ✅
+
+- `docs/QnA.md`, `docs/REQUIREMENTS.md`, `docs/plan.md`, `docs/AI_PROMPTS.md`
+- Commit: `docs: add requirements, Q&A and delivery plan`
+
+### M1 – Walking skeleton
+
+**Goal:** an empty app is live and CI is green, so deployment risk is retired on day one.
+
+- `rails new` (PostgreSQL, API + views for the SPA host), RSpec, RuboCop, `vite_rails` with React + TypeScript, ESLint, Vitest
+- `GET /api/v1/health` with a request spec; React renders an app shell that calls it
+- GitHub Actions: lint and test for both Ruby and TS
+- Deploy (Render or Fly.io) with managed PostgreSQL
+- README: purpose, stack, local setup, how to run tests, live URL
+
+Commits: `chore: rails app with rspec and rubocop` · `chore: react + vite front end` · `ci: lint and test workflow` · `chore: deploy config` · `docs: readme setup`
+
+**Done when:** the live URL shows the shell and CI is green.
+
+### M2 – Authentication
+
+**Goal:** nothing is visible without logging in.
+
+- `bin/rails generate authentication`; seeded HR Manager user (credentials from ENV)
+- Request specs: API returns 401 without a session; login/logout work
+- React: login page, route guard, logout button
+
+Commits: `feat(auth): session login for HR manager` · `feat(ui): login page and protected routes`
+
+**Done when:** logged-out users are sent to login, and logged-in users see the shell.
+
+### M3 – Employee list and seed
+
+**Goal:** HR sees all 10,000 employees, a page at a time.
+
+- Migrations for `employees` and `salary_changes`, with indexes on `country_code`, `department`, `job_title`, `status` and `current_salary`
+- `config/compensation.yml` and `Country` / `ExchangeRates`, with specs
+- Model validations with specs (required fields, uniqueness, salary > 0, hire date not in the future)
+- Deterministic seed: fixed random seed, `insert_all`, 10,000 employees, each with 1–3 salary changes, finishing in seconds
+- `GET /api/v1/employees` with pagination (Pagy) and a request spec
+- React: paginated table (code, name, title, department, country, salary with currency, status)
+
+Commits: `feat: employee and salary change models` · `feat: country and exchange rate reference data` · `feat: deterministic seed of 10k employees` · `feat(api): paginated employee list` · `feat(ui): employee list page`
+
+**Done when:** the list loads quickly with 10k rows. Record timings in README.
+
+### M4 – Search, filter, sort
+
+- `Employees::Search` query object: name or code search (`ILIKE`), filters for country, department, job title and status, sort by name or salary (whitelisted)
+- Specs per filter and combination; an unknown sort falls back to the default
+- React: search box (debounced), filter selects, sortable columns, filter state kept in the URL
+
+Commits: `feat: employee search query object` · `feat(api): list filters and sort` · `feat(ui): search, filters and sort`
+
+### M5 – Create and edit employee
+
+- `POST` / `PATCH /api/v1/employees`; the creation salary becomes the first salary change; the code is generated
+- Errors returned as `{ errors: { field: [...] } }`; request specs for the happy path and each validation
+- React: create/edit form showing errors next to fields; employee detail page
+
+Commits: `feat(api): create and update employee` · `feat(ui): employee form and detail page`
+
+### M6 – Salary changes and history
+
+- `SalaryChanges::Record`: validates the effective date (between hire date and today), inserts the change and updates `current_salary` to the latest effective date, all in one transaction
+- Specs: a back-dated change does not overwrite a newer current salary; an invalid date is rejected
+- `POST /api/v1/employees/:id/salary_changes`; history in the employee detail response
+- React: "Record salary change" form and history table on the detail page
+
+Commits: `feat: record salary change service` · `feat(api): salary change endpoint` · `feat(ui): salary history and change form`
+
+### M7 – Mark as leaver
+
+- `Employees::MarkAsLeft`: leaving date between hire date and today; status becomes left; no delete
+- Specs, endpoint, and a React action on the detail page
+
+Commits: `feat: mark employee as left` · `feat(ui): mark as leaver action`
+
+### M8 – Insights: pay in a country
+
+- `Insights::PayDistribution` (country, optional job title): headcount, min, P25, median, average, P75, max in local currency and USD; active employees only
+- Specs against small hand-built datasets with known answers (including an odd/even median and the single-employee case)
+- React: insights page with country and job title selectors and a stats card; small headcount flagged
+
+Commits: `feat: pay distribution insight` · `feat(api): insights endpoint` · `feat(ui): pay distribution view`
+
+### M9 – Insights: cross-country and cost
+
+- `Insights::CountryComparison`: the same stats per country in USD
+- `Insights::CostBreakdown`: headcount and total cost by country and by department, in USD
+- Rates and their "as of" date returned with every USD figure and shown in the UI
+- Specs with hand-built data, plus a conversion-consistency spec
+
+Commits: `feat: country comparison insight` · `feat: cost breakdown insight` · `feat(ui): comparison and cost views`
+
+### M10 – CSV export
+
+- `EmployeeCsv` reuses `Employees::Search`, so the export equals the filtered list; cells starting with `= + - @` are escaped
+- Specs for the columns, filter parity and formula injection
+- React: "Export CSV" button that passes the current filters
+
+Commits: `feat: employee CSV export` · `feat(ui): export button`
+
+### M11 – Polish, docs, demo
+
+- Check timings against the ~300 ms goal and add any missing index; filter salary params out of logs
+- Empty and error states in the UI
+- README final pass: features, architecture, trade-offs, performance notes, how AI was used (link to `AI_PROMPTS.md`)
+- Optional `docs/ARCHITECTURE.md` with a simple diagram
+- Record the demo video and link it in the README
+
+Commits: `perf: ...` · `chore: ui empty and error states` · `docs: architecture and trade-offs` · `docs: demo link`
+
+## Living documents
+
+| File                    | Updated when                                                   |
+| ----------------------- | -------------------------------------------------------------- |
+| `README.md`             | Every milestone: feature list, setup, decisions, live URL      |
+| `docs/AI_PROMPTS.md`    | Every milestone: key prompts, what was accepted/changed, lessons |
+| `docs/REQUIREMENTS.md`  | Only if scope changes (moving an item into "left out")          |
+| `docs/plan.md`          | Tick milestones off; note any deviation and why                  |
