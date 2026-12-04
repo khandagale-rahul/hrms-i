@@ -19,7 +19,8 @@ A web app for ACME's HR Manager to manage salary data for 10,000 employees acros
 - **Frontend** (`frontend/`): React + TypeScript (Vite)
 - **Deploy:** one service. Rails serves the built frontend, so it's one origin with no CORS.
 - **Tests:** RSpec, Vitest + Testing Library
-- **CI/CD:** GitHub Actions, deployed on Render
+- **CI:** GitHub Actions
+- **Hosting:** an AWS EC2 instance on our own domain, deployed with Kamal (Docker). HTTPS comes from kamal-proxy with Let's Encrypt, and PostgreSQL runs on the same instance as a Kamal accessory.
 
 ## How this is built
 

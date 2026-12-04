@@ -63,10 +63,14 @@ Total ≈ 10.5 h. If time runs short, cut in this order: M10 → M9 cost-by-depa
 - `GET /api/v1/health` with a request spec; React renders an app shell that calls it
 - Rails fallback route that serves `public/index.html` for non-API paths
 - GitHub Actions: separate backend and frontend jobs (lint + test)
-- Deploy (Render) as one web service: the build step builds the frontend into `backend/public`; managed PostgreSQL
+- Deploy to EC2 with Kamal:
+  - One multi-stage Dockerfile: a Node stage builds `frontend/`, and its output is copied into the Rails image's `public/`
+  - kamal-proxy serves the domain with Let's Encrypt HTTPS
+  - PostgreSQL runs as a Kamal accessory with a persistent volume
+  - Secrets come from `.kamal/secrets` via ENV and are never committed
 - README: purpose, stack, local setup, how to run tests, live URL
 
-Commits: `chore(backend): rails api with rspec and rubocop` · `feat(api): health endpoint` · `chore(frontend): react + vite + vitest` · `feat(ui): app shell calls health` · `ci: backend and frontend jobs` · `chore: single-service deploy config` · `docs: readme setup`
+Commits: `chore(backend): rails api with rspec and rubocop` · `feat(api): health endpoint` · `chore(frontend): react + vite + vitest` · `feat(ui): app shell calls health` · `ci: backend and frontend jobs` · `chore: kamal deploy to ec2` · `docs: readme setup`
 
 **Done when:** the live URL shows the shell and CI is green.
 
