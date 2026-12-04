@@ -73,12 +73,12 @@ erDiagram
 | `sessions`       | Cookie sessions                                            | FK to `users`                                                                                                                                                                                                                             |
 | `currencies`     | Currency and its fixed rate to USD                         | Unique `code`; `usd_rate` decimal(20,10) > 0; USD has rate `1`                                                                                                                                                                            |
 | `countries`      | Where employees work; gives the currency                   | Unique `code`; FK to `currencies`                                                                                                                                                                                                         |
-| `departments`    | Fixed list of departments                                  | Unique `name`                                                                                                                                                                                                                             |
-| `job_titles`     | Fixed list of job titles                                   | Unique `name`                                                                                                                                                                                                                             |
+| `departments`    | Fixed list of departments                                  | Unique `lower(name)`                                                                                                                                                                                                                      |
+| `job_titles`     | Fixed list of job titles                                   | Unique `lower(name)`                                                                                                                                                                                                                      |
 | `employees`      | One row per person, including leavers                      | Unique `employee_code`; unique `lower(email)`; FKs to `countries`, `departments`, `job_titles`; `status` is `active` or `left`; `left_on` is set exactly when `status = 'left'`; `current_salary` decimal(12,2) > 0 |
 | `salary_changes` | Salary history; the latest `effective_on` is the current one | FK to `employees`; unique `(employee_id, effective_on)`; `amount` decimal(12,2) > 0                                                                                                                                                    |
 
-Every new foreign key is indexed and uses `on_delete: restrict`: nothing is hard-deleted. `employees` also has indexes on `status` and `current_salary` for filtering and sorting.
+Every foreign key on the domain tables (reference data, employees, salary changes) is indexed and blocks deleting a row that is still referenced (the PostgreSQL default, which Rails raises as `ActiveRecord::InvalidForeignKey`): domain rows are never hard-deleted. Sessions are deleted on logout. `employees` also has indexes on `status` and `current_salary` for filtering and sorting.
 
 ### Decisions
 
@@ -88,5 +88,5 @@ Every new foreign key is indexed and uses `on_delete: restrict`: nothing is hard
 - **Currency is not stored on the employee.** It comes from the country, so it can't mismatch.
 - **`current_salary` is a denormalised copy** of the latest salary change, updated in the same transaction, so the list filters and sorts without a join.
 - **Departments and job titles are independent and global.** A title like "Manager" exists in many departments; the employee links to both.
-- **Money is decimal, never float.** decimal(12,2) holds yearly salaries in JPY or INR; rates use decimal(20,10) because 1 JPY is about 0.0066 USD.
+- **Money is decimal, never float.** decimal(12,2) holds yearly salaries in JPY or INR; rates use decimal(20,10) because 1 JPY is about 0.0063 USD.
 - **Ready for more users without building it.** `users` and `employees` are not linked. Employee login later adds a nullable `users.employee_id` and a role; no table changes shape.
