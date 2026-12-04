@@ -73,6 +73,30 @@ RSpec.describe Employees::Update do
     end
   end
 
+  context "when the employee has left" do
+    let(:employee) { create(:employee, :left, hire_date: Date.new(2024, 3, 1), left_on: Date.new(2025, 1, 31)) }
+
+    it "accepts a hire date up to the leaving date" do
+      expect(described_class.new(employee, hire_date: "2025-01-31").call).to be(true)
+    end
+
+    it "rejects a hire date after the leaving date, under the hire date", :aggregate_failures do
+      update = described_class.new(employee, hire_date: "2025-02-01")
+
+      expect(update.call).to be(false)
+      expect(update.employee.errors.to_hash).to eq(hire_date: [ "must be on or before the leaving date (31 January 2025)" ])
+      expect(starting_salary.reload.effective_on).to eq(Date.new(2024, 3, 1))
+    end
+
+    it "shows only the salary change error when the hire date passes both", :aggregate_failures do
+      create(:salary_change, employee:, amount: "55000.00", effective_on: Date.new(2024, 9, 1))
+      update = described_class.new(employee, hire_date: "2025-02-01")
+
+      expect(update.call).to be(false)
+      expect(update.employee.errors.to_hash).to eq(hire_date: [ "must be before the salary change on 1 September 2024" ])
+    end
+  end
+
   it "keeps the salary history when the hire date is unchanged" do
     described_class.new(employee, hire_date: "2024-03-01", full_name: "Ana Souza").call
 

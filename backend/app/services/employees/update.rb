@@ -35,7 +35,10 @@ module Employees
     private
       def valid?
         @employee.valid?
-        check_later_salary_changes if hire_date_moved? && @employee.hire_date
+        if hire_date_moved? && @employee.hire_date
+          check_later_salary_changes
+          check_leaving_date
+        end
         check_currency if @employee.will_save_change_to_country_id? && @employee.country
         @employee.errors.empty?
       end
@@ -45,6 +48,16 @@ module Employees
         return if next_change_on.nil? || @employee.hire_date < next_change_on
 
         @employee.errors.add(:hire_date, "must be before the salary change on #{next_change_on.strftime("%-d %B %Y")}")
+      end
+
+      # The model puts this rule on left_on, which the edit form doesn't show; the hire date is what was edited.
+      def check_leaving_date
+        return unless @employee.left_on && @employee.hire_date > @employee.left_on
+
+        @employee.errors.delete(:left_on, :greater_than_or_equal_to)
+        return if @employee.errors.include?(:hire_date)
+
+        @employee.errors.add(:hire_date, "must be on or before the leaving date (#{@employee.left_on.strftime("%-d %B %Y")})")
       end
 
       def check_currency

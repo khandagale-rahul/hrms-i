@@ -11,6 +11,7 @@ Rails.application.routes.draw do
       resource :session, only: %i[show create destroy]
       resources :employees, only: %i[index show create update] do
         resources :salary_changes, only: :create
+        resource :leaving, only: :create
       end
       resource :reference_data, only: :show
     end
