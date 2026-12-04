@@ -16,6 +16,8 @@ Rails.application.routes.draw do
       resource :reference_data, only: :show
       namespace :insights do
         resource :pay_distribution, only: :show
+        resource :country_comparison, only: :show
+        resource :cost_breakdown, only: :show
       end
     end
   end
